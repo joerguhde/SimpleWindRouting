@@ -190,7 +190,7 @@ const Routing = (() => {
       for (let i = 0; i < wind.u.length; i++) top = Math.max(top, g ? g[i] : Math.hypot(wind.u[i], wind.v[i]));
       vmax = Math.max(speed.upTo(top + (sea ? sea.max : 0)), motor ? motor.kn : 0, 1) + (sea ? sea.max : 0);
     }
-    const s = {vmax, end, motor: !!motor || !wind, tack: 0, slow: 0, log: null, path: null, zone: null, turns: 0, most: Infinity};   // turns: Manöver der letzten Strecke; most: so viele sind beim Glätten erlaubt
+    const s = {vmax, end, motor: !!motor || !wind, tack: 0, slow: 0, log: null, path: null, zone: null, turns: 0, was: null, most: Infinity};   // turns: Manöver der letzten Strecke; was: letzter {a: Windwinkel, dir: Kurs} fürs Protokoll; most: so viele sind beim Glätten erlaubt
     const slim = (x, y) => s.zone.has(cellKey(Math.floor(x * 100), Math.floor(y * 100)));
     // Zeit nach der Strecke; setzt s.tack (+1 / -1 = Wind von Steuerbord / Backbord, 0 = Motor) und s.slow (Sekunden unter der Grenze)
     s.go = (x1, y1, x2, y2, t, tack, slow) => {
@@ -252,7 +252,11 @@ const Routing = (() => {
         const drift = Math.cos(lead * RAD), over = kn ? kn * drift + along : 0;                              // Fahrt über Grund
         if (engine) tack = 0; else {
           const now = a >= 0 ? 1 : -1;
-          if (tack && now !== tack && Math.abs(a) < 175) { t += TACK; s.turns++; }
+          if (tack && now !== tack && Math.abs(a) < 175) {
+            // Wende, wenn der Bug den kürzeren Weg durch den Wind hat, sonst Halse. dir: Kurs vor dem Manöver
+            if (s.log) s.log.marks.push({x: x1 + dx * done / nm, y: y1 + dy * done / nm, tack: Math.abs(s.was ? s.was.a : a) + Math.abs(a) < 180, dir: s.was ? s.was.dir : course});
+            t += TACK; s.turns++;
+          }
           if (!tack || Math.abs(a) < 175) tack = now;         // genau vor dem Wind zählt der Seitenwechsel erst beim Anluven
           if (weak) left = Math.min(left, motor.after - slow);
         }
@@ -265,6 +269,7 @@ const Routing = (() => {
         }
         t += dt; done += go;
         if (s.log) s.log.track.push({x: x1 + dx * done / nm, y: y1 + dy * done / nm, t, motor: engine});
+        if (s.log) s.was = {a, dir: course};
         if (weak && !engine) slow += dt;
       }
       s.tack = tack; s.slow = slow;
@@ -412,8 +417,8 @@ const Routing = (() => {
       }
       drop(); await pause(); if (!alive()) return null;
     }
-    sailor.log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0, track: []};
-    const t = run(pts), end = {tack: sailor.tack, slow: sailor.slow}, log = sailor.log; sailor.log = null;
+    sailor.log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0, track: [], marks: []}; sailor.was = init.was;
+    const t = run(pts), end = {tack: sailor.tack, slow: sailor.slow, was: sailor.was}, log = sailor.log; sailor.log = null;
     return {pts, t, end, log, turns};
   };
 
@@ -546,7 +551,7 @@ const Routing = (() => {
   };
   const sailOnce = async (plan, wind, speed, t0, alive, opt, more, known) => {
     const ship = makeSailor(wind, speed, opt); let turns = 0, first = known;
-    const out = [], log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false}]; let t = t0, state = {tack: 0, slow: 0};
+    const out = [], log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false}], marks = []; let t = t0, state = {tack: 0, slow: 0, was: null};
     for (const leg of plan.legs) {
       ship.path = leg.path; ship.zone = leg.zone || null;
       let {raw, fine} = known || {}; known = null;          // der erste Abschnitt ist beim zweiten Mal schon gerechnet
@@ -568,10 +573,10 @@ const Routing = (() => {
       if (!fine || !(fine.t < Infinity)) return null;
       turns += fine.turns;
       out.push(...fine.pts.slice(out.length ? 1 : 0)); t = fine.t; state = fine.end;
-      log.wind = Math.max(log.wind, fine.log.wind); log.gust = Math.max(log.gust, fine.log.gust); log.motor += fine.log.motor; log.wave = Math.max(log.wave, fine.log.wave); log.lost += fine.log.lost; track.push(...fine.log.track);
+      log.wind = Math.max(log.wind, fine.log.wind); log.gust = Math.max(log.gust, fine.log.gust); log.motor += fine.log.motor; log.wave = Math.max(log.wave, fine.log.wave); log.lost += fine.log.lost; track.push(...fine.log.track); marks.push(...fine.log.marks);
     }
     const pts = out.map(p => ({lat: latOf(p.y), lon: p.x}));
-    return {pts, turns, first, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
+    return {pts, turns, first, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor})), marks: marks.map(q => ({lat: latOf(q.y), lon: q.x, tack: q.tack, dir: q.dir})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
   };
 
   /* ---------- Wind von Open-Meteo ----------

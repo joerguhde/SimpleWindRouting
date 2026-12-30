@@ -8,7 +8,7 @@ Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Di
 
 > **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse und Sperrgebiete sind nicht berücksichtigt. Prüfe jede Route auf einer Seekarte.
 
-![Drei Routen von Lavrio nach Paros](bild.png)
+![Drei Routen von Paros nach Lavrio](bild.png)
 
 *Beispiel mit erfundenem Wetter und vereinfachter Karte.*
 
@@ -41,7 +41,7 @@ Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Ho
 
 - **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren.
 - **Fahrt:** Polar mal eingestellte Leistung, in der astronomischen Nacht zusätzlich mal Nachtleistung.
-- **Manöver:** Wende und Halse kosten je 60 Sekunden. Die Route darf um den eingestellten Prozentsatz länger dauern (Standard 3 %), wenn dadurch Manöver wegfallen.
+- **Manöver:** Wende und Halse kosten je 60 Sekunden. Die Route darf um den eingestellten Prozentsatz länger dauern (Standard 3 %), wenn dadurch Manöver wegfallen. Auf der Karte ist eine Wende ein Kegel, eine Halse ein Punkt.
 - **Wellen:** Windsee und Dünung bremsen je nach Höhe, Periode, Richtung und Wasserlinienlänge. Das ist eine Näherung.
 - **Engstellen:** Wo das Gitter zu grob ist, legt die App erst einen feinen Weg durchs Fahrwasser. Kreuzen zählt dort pauschal.
 - **Strömung:** schiebt, bremst oder versetzt das Boot. Der Vorhaltewinkel ist eingerechnet. Gezeitenstrom ist enthalten, im 8-km-Raster aber geglättet.

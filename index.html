@@ -52,6 +52,10 @@ button:disabled{opacity:.3;cursor:default}
 #timebar>label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-variant-numeric:tabular-nums}
 #time{width:100%;height:40px;margin:0;accent-color:var(--ink)}
 .barbs{pointer-events:none}
+.sign{overflow:visible;display:block}.sign path,.sign circle{stroke:#fff;stroke-width:2;stroke-linejoin:round}.sign .pit{fill:#fff;stroke-width:1}
+.key{display:flex;flex-wrap:wrap;gap:2px 18px;border-top:1px solid var(--line);padding:5px 0 4px;font-size:15px}
+.key span,.wind span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.key svg{fill:var(--ink)}.key .dash{stroke:var(--ink);stroke-width:3.5;stroke-dasharray:6 4}
+.wind{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 12px;margin:12px 0}.wind canvas{width:52px;height:30px}
 .tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
 .tag:before{display:none}
 .num{background:#fff;border:2px solid var(--route);border-radius:11px;color:var(--ink);font:700 12px/18px -apple-system,system-ui,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
@@ -181,8 +185,12 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>Polar öffnen:</b> Die Polar sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben.</li>
     <li><b>Boot einstellen:</b> Trage die Wasserlinienlänge ein. Alle anderen Werte sind vorbelegt, das i erklärt sie.</li>
     <li><b>Routing starten:</b> Wähle die Abfahrt und starte. Fehlt aktueller Wind, erscheint „Wind laden“.</li>
-    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Liegen die Routen nah beieinander, ist die Vorhersage eher verlässlich. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Gestrichelt heißt Motor.</li>
+    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Liegen die Routen nah beieinander, ist die Vorhersage eher verlässlich. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Der Bug des Boots zeigt in Fahrtrichtung. Ein Kegel auf der Route ist eine Wende, seine Spitze liegt auf dem Wendepunkt. Ein Punkt ist eine Halse. Gestrichelt heißt Motor.</li>
   </ol>
+  <h2>Windpfeile lesen</h2>
+  <p>Das Ende mit den Strichen zeigt, woher der Wind kommt. Die Striche ergeben zusammen die Windstärke, gerundet auf 5 kn. Die Farbe gehört zum Wettermodell. In den Beispielen kommt der Wind von links, also aus Westen.</p>
+  <div class="wind"><span><canvas data-kn="0"></canvas>unter 2,5 kn</span><span><canvas data-kn="5"></canvas>5 kn</span><span><canvas data-kn="10"></canvas>10 kn</span><span><canvas data-kn="15"></canvas>15 kn</span><span><canvas data-kn="25"></canvas>25 kn</span><span><canvas data-kn="50"></canvas>50 kn</span></div>
+  <p>Ein halber Strich steht für 5 kn, ein ganzer für 10 kn, ein Dreieck für 50 kn.</p>
   <h2>Was die App nicht kann</h2>
   <ul>
     <li>Sie kennt keine Wassertiefen, Felsen, Sperrgebiete und Verkehrstrennungsgebiete. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
@@ -219,11 +227,17 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     </div>
     <label for="time"><b id="tModel"></b> <span id="tText"></span></label>
     <input id="time" type="range" step="600">
+    <div class="key" aria-label="Legende">
+      <span><svg class="sign" width="14" height="26" viewBox="-9 -18 18 34" aria-hidden="true"><path d="M0-17C5-10 7-3 7 4C7 8 6 12 4.5 15H-4.5C-6 12-7 8-7 4C-7-3-5-10 0-17Z"/><path class="pit" d="M-2.6 4H2.6V11H-2.6Z"/></svg>Boot</span>
+      <span><svg class="sign" width="14" height="18" viewBox="-7 -1 14 18" aria-hidden="true"><path d="M0 0 5.8 15A16.1 16.1 0 0 1-5.8 15Z"/></svg>Wende</span>
+      <span><svg class="sign" width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="6.5"/></svg>Halse</span>
+      <span><svg width="24" height="4" viewBox="0 0 24 4" aria-hidden="true"><path class="dash" d="M0 2H26"/></svg>Motor</span>
+    </div>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=9"></script>
+<script src="routing.js?v=10"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -580,6 +594,7 @@ let shown = [], barbModel = null, shownGust = false, viewTime = 0, viewFrom = 0;
 let barbs = null;
 if (map) {
   map.createPane('barbs').style.zIndex = 350;              // über der Karte, unter den Routen
+  map.createPane('signs').style.zIndex = 450;              // über den Routen, unter den Wegpunktnummern
   barbs = L.DomUtil.create('canvas', 'barbs', map.getPane('barbs'));
   map.on('moveend zoomend resize viewreset', () => drawBarbs());
   map.on('zoomstart', () => { barbs.style.display = 'none'; });
@@ -602,6 +617,22 @@ const barb = (g, x, y, kn, dir, color) => {
   g.strokeStyle = g.fillStyle = color; g.lineWidth = 2; g.stroke();
   if (kn >= 47.5) g.fill();
   g.restore();
+};
+document.querySelectorAll('.wind canvas').forEach(c => {          // Beispiele in der Hilfe
+  c.width = 156; c.height = 90; const g = c.getContext('2d'); g.scale(3, 3); barb(g, +c.dataset.kn ? 42 : 26, +c.dataset.kn ? 21 : 15, +c.dataset.kn, 270, '#1553c4');
+});
+/* Zeichen auf der Route: Boot (Bug in Fahrtrichtung), Wende (Spitze auf dem Wendepunkt), Halse */
+const SIGN = {
+  boat: '<path d="M0-17C5-10 7-3 7 4C7 8 6 12 4.5 15H-4.5C-6 12-7 8-7 4C-7-3-5-10 0-17Z"/><path class="pit" d="M-2.6 4H2.6V11H-2.6Z"/>',
+  tack: '<path d="M0 0 5.8 15A16.1 16.1 0 0 1-5.8 15Z"/>',
+  gybe: '<circle r="6.5"/>'
+};
+const sign = (kind, p, dir, color) => {
+  const box = document.createElement('div');
+  box.innerHTML = '<svg class="sign" width="1" height="1" aria-hidden="true"><g fill="' + color + '" transform="rotate(' + dir + ')">' + SIGN[kind] + '</g></svg>';
+  const s = L.marker([p.lat, p.lon], {interactive: false, keyboard: false, pane: 'signs', zIndexOffset: kind === 'boat' ? 1e5 : 0, icon: L.divIcon({className: kind, html: box, iconSize: [0, 0]})});
+  s.turn = d => box.querySelector('g').setAttribute('transform', 'rotate(' + d + ')');
+  return s;
 };
 /* Pfeil in Laufrichtung, darunter die Werte */
 const arrow = (g, x, y, to, len, color, text) => {
@@ -666,7 +697,10 @@ const showTime = () => {
       if (!e.boat) continue;
       const k = e.res.track; let i = k.findIndex(q => q.t >= viewTime); if (i < 0) i = k.length - 1;
       const b = k[i], a = k[Math.max(0, i - 1)], f = b.t > a.t ? Math.max(0, Math.min(1, (viewTime - a.t) / (b.t - a.t))) : 1;
-      e.boat.setLatLng([a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f]); if (e.boat._map) e.boat.bringToFront();
+      e.boat.setLatLng([a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f]);
+      // Fahrtrichtung: das Stück unter dem Boot, beim Warten das nächste mit Weg
+      let j = Math.max(1, i); while (j < k.length - 1 && k[j].lat === k[j - 1].lat && k[j].lon === k[j - 1].lon) j++;
+      e.boat.turn(Math.atan2((k[j].lon - k[j - 1].lon) * Math.PI / 180, (Routing.my(k[j].lat) - Routing.my(k[j - 1].lat)) * Math.PI / 180) * 180 / Math.PI);
     }
   }
   drawBarbs();
@@ -724,7 +758,7 @@ const sailAll = async (plan, dep, me) => {
       const kn = v => Math.round(v) + ' kn';
       x.append('Ankunft ' + when(res.end * 1000), document.createElement('br'), 'Strecke ' + num(res.nm) + ' sm', document.createElement('br'), 'Wind bis ' + kn(res.wind) + (w.g ? ', Böen bis ' + kn(res.gust) : ''));
       const f = res.fastest, less = f && f.turns > res.turns;
-      x.append(document.createElement('br'), res.turns + (less ? ' statt ' + f.turns : '') + ' Manöver' + (less ? ', +' + num(((res.end - res.start) / (f.end - res.start) - 1) * 100) + ' % Zeit' : ''));
+      x.append(document.createElement('br'), res.turns + (less ? ' statt ' + f.turns : '') + ' Manöver' + (less ? ', +' + num(Math.max(0, (res.end - res.start) / (f.end - res.start) - 1) * 100) + ' % Zeit' : ''));
       if (wind.marine) x.append(document.createElement('br'), 'Welle bis ' + num(res.wave) + ' m' + (res.lost >= 60 ? ', kostet ' + span(res.lost * 1000).replace(/^0 h /, '') : ''));
       if (res.motor >= 60) x.append(document.createElement('br'), 'Davon unter Motor ' + span(res.motor * 1000));
       if (map) {
@@ -739,8 +773,8 @@ const sailAll = async (plan, dep, me) => {
           }
           seg.line.addLatLng([b.lat, b.lon]);
         }
-        boat = L.circleMarker([res.track[0].lat, res.track[0].lon], {radius: 8, color: '#fff', weight: 3, fillColor: m.color, fillOpacity: 1, className: 'boat', interactive: false});
-        eye = eyeButton(m, li, L.featureGroup([...lines, boat]));
+        boat = sign('boat', res.track[0], 0, m.color);
+        eye = eyeButton(m, li, L.featureGroup([...lines, ...res.marks.map(q => sign(q.tack ? 'tack' : 'gybe', q, q.dir, m.color)), boat]));
       }
     } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
     li.append(dot, n, d, x, eye, modelInfo(m, w)); $('results').append(li); found.push({m, w, res, boat, pick: n});
@@ -753,7 +787,7 @@ const sailAll = async (plan, dep, me) => {
     notes.push('Achtung, Gezeiten: Die App kennt kein Watt und keine Wassertiefen. Die Route kann über Flächen führen, die bei Ebbe trockenfallen.');
   if (plan.margin < .3) notes.push('Enge Stelle: Dort hält die Route nur ' + (plan.margin ? num(plan.margin) + ' sm Abstand zum Land.' : 'knapp Abstand zum Land.'));
   rsay(notes.join(' ')); $('go').disabled = false;
-  if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {paddingTopLeft: [50, 50], paddingBottomRight: [50, 180]});
+  if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {paddingTopLeft: [50, 50], paddingBottomRight: [50, 210]});
 };
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
 const load = (text, label) => {
