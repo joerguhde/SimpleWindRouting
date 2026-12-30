@@ -30,10 +30,15 @@ label.check input{width:22px;height:22px;accent-color:var(--route)}
 #msg.bad{background:#ffdcd6}
 .big{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 ol{list-style:none;margin:8px 0 0;padding:0}
-li button{display:grid;grid-template-columns:auto 1fr;gap:0 12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 0}
-li b{min-width:2ch;color:var(--route)}
-li span{overflow-wrap:anywhere}
-li small{grid-column:2;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-top:1px solid var(--line)}
+li button{border:0;border-radius:0;background:none}
+.go{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 6px;text-align:left;padding:6px 0;line-height:1.3}
+.go b{color:var(--route);font-variant-numeric:tabular-nums}
+.go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go small{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.go .pos{grid-column:2/4}
+.del{padding:0;font-size:24px;line-height:1;color:#a3200d}
+button:disabled{opacity:.3;cursor:default}
 .note{font-size:14px;color:var(--soft);margin-top:20px}
 #map{background:var(--sea);height:100%}
 .tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
@@ -47,7 +52,6 @@ li small{grid-column:2;color:var(--soft);font-size:14px;font-variant-numeric:tab
 <aside>
   <h1>Windrouting</h1>
   <label class="file">GPX aus Orca öffnen<input id="file" type="file"></label>
-  <div class="row"><button id="demo" type="button">Beispielroute laden</button></div>
   <div id="msg" role="status" hidden></div>
 
   <section id="info" hidden>
@@ -58,7 +62,7 @@ li small{grid-column:2;color:var(--soft);font-size:14px;font-variant-numeric:tab
     <div class="row">
       <button id="swap" type="button">Start/Ziel tauschen</button>
       <button id="fit" type="button">Ganze Route</button>
-      <button id="clear" type="button">Entfernen</button>
+      <button id="clear" type="button">Route schließen</button>
     </div>
     <h2>Wegpunkte</h2>
     <ol id="list"></ol>
@@ -141,7 +145,7 @@ const parseGpx = text => {
 };
 
 /* ---------- Karte ---------- */
-let state = null;                                          // {routes, index}
+let state = null;                                          // {routes: [{name, pts}], index}
 let map = null, layer = null, seamarks = null;
 const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
 if (window.L) {
@@ -170,8 +174,8 @@ const draw = refit => {
   const r = current();
   $('info').hidden = !r;
   layer?.clearLayers();
-  $('list').replaceChildren();
-  if (!r) return;
+  if (!r) { $('list').replaceChildren(); return; }
+  const aside = document.querySelector('aside'), top = aside.scrollTop;
   const p = r.pts, end = p.length - 1;
   let sum = 0;
   const legs = p.map((q, i) => { if (!i) return null; const d = distNm(p[i - 1], q); sum += d; return {d, b: bearing(p[i - 1], q)}; });
@@ -181,20 +185,24 @@ const draw = refit => {
   $('dist').textContent = num(sum) + ' sm';
   $('ends').textContent = p.length + ' Punkte. Luftlinie vom Start zum Ziel: ' + num(distNm(p[0], p[end])) + ' sm, Kurs ' + deg3(bearing(p[0], p[end])) + ' rechtweisend.';
 
-  // Lange Tracks: in der Liste nur die ersten 200 Punkte und das Ziel
-  p.forEach((q, i) => {
-    if (i >= 200 && i !== end) return;
-    const li = document.createElement('li'), b = document.createElement('button');
-    b.type = 'button';
-    const n = document.createElement('b'), s = document.createElement('span'), m = document.createElement('small');
-    n.textContent = i + 1;
-    s.textContent = (i === 0 ? 'Start' : i === end ? 'Ziel' : 'Wegpunkt') + (q.name ? ': ' + q.name : '');
-    m.append(coord(q));
-    if (legs[i]) m.append(document.createElement('br'), deg3(legs[i].b) + ', ' + num(legs[i].d) + ' sm ab Punkt ' + i);
-    b.append(n, s, m);
-    b.onclick = () => map?.setView([q.lat, q.lon], Math.max(map.getZoom(), 13));
-    li.append(b); $('list').append(li);
-  });
+  // Sehr lange Tracks: in der Liste nur die ersten 500 Punkte und das Ziel
+  const el = (t, cls, text) => { const n = document.createElement(t); n.className = cls; n.textContent = text; return n; };
+  $('list').replaceChildren(...p.flatMap((q, i) => {
+    if (i >= 500 && i !== end) return [];
+    const li = document.createElement('li'), go = el('button', 'go', ''), del = el('button', 'del', '×');
+    go.type = del.type = 'button';
+    const role = i === 0 ? 'Start' : i === end ? 'Ziel' : '';
+    const label = [role, q.name].filter(Boolean).join(': ') || 'Wegpunkt';
+    go.append(el('b', '', i + 1), el('span', '', label),
+      el('small', '', legs[i] ? deg3(legs[i].b) + ' · ' + num(legs[i].d) + ' sm' : ''), el('small', 'pos', coord(q)));
+    go.onclick = () => map?.setView([q.lat, q.lon], Math.max(map.getZoom(), 13));
+    del.disabled = p.length <= 2;
+    del.setAttribute('aria-label', 'Punkt ' + (i + 1) + ' löschen');
+    del.onclick = () => { r.pts = p.filter((_, k) => k !== i); draw(false); save(); };
+    li.append(go, del);
+    return [li];
+  }));
+  aside.scrollTop = top;
 
   if (map) {
     const ll = p.map(q => [q.lat, q.lon]);
@@ -221,9 +229,6 @@ const open = async f => {
 
 /* ---------- Bedienung ---------- */
 $('file').onchange = async e => { await open(e.target.files[0]); e.target.value = ''; };
-$('demo').onclick = () => load(`<gpx version="1.1" creator="demo" xmlns="http://www.topografix.com/GPX/1/1"><rte><name>Beispiel: Kieler Förde bis vor Marstal</name>
-<rtept lat="54.4300" lon="10.2100"/><rtept lat="54.5000" lon="10.2800"/><rtept lat="54.7000" lon="10.5000"/><rtept lat="54.8300" lon="10.5700"/></rte></gpx>`,
-  'Beispielroute zum Ausprobieren, nicht zum Nachsegeln.');
 $('pick').onchange = e => { state.index = +e.target.value; draw(true); save(); };
 $('swap').onclick = () => { current().pts.reverse(); draw(false); save(); };
 $('fit').onclick = fit;
