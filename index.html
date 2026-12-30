@@ -52,6 +52,14 @@ dialog{width:min(520px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border
 dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-left:20px}dialog li{display:list-item;border:0;margin-bottom:12px}dialog a{color:#1b4fa0;font-weight:600}
 #dep{width:100%;min-height:44px;font:inherit;padding:8px 12px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);-webkit-appearance:none;appearance:none}
 .main{width:100%;margin-top:8px;background:var(--ink);color:#fff;font-weight:600}
+.motor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.motor span{display:grid;grid-template-columns:72px 30px;align-items:center;gap:6px}
+.motor input{font:inherit;width:72px;min-height:44px;padding:8px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);text-align:right}
+.mode{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.mode label{display:grid;place-items:center;min-height:42px;cursor:pointer}
+.mode input{position:absolute;opacity:0}
+.mode label:has(:checked){background:var(--ink);color:#fff}
+.mode label:has(:focus-visible){outline:3px solid var(--route);outline-offset:-3px}
 #rmsg{margin:10px 0 0}#rmsg.bad{color:#c21807}
 #results{list-style:none;margin:8px 0 0;padding:0}
 #results li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 8px;border-top:1px solid var(--line);padding:8px 0;font-variant-numeric:tabular-nums}
@@ -75,10 +83,20 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
   </div>
   <p id="polar" role="status">Noch keine Polar geladen.</p>
 
+  <h2>Motor</h2>
+  <div class="motor">
+    <label for="mLimit">Motor an, wenn die Fahrt unter Segeln unter</label><span><input id="mLimit" type="number" inputmode="decimal" min="0" max="15" step="0.1" value="3"> kn</span>
+    <label for="mAfter">liegt, und zwar länger als</label><span><input id="mAfter" type="number" inputmode="numeric" min="0" max="600" step="1" value="30"> min</span>
+    <label for="mSpeed">Fahrt unter Motor</label><span><input id="mSpeed" type="number" inputmode="decimal" min="1" max="15" step="0.1" value="6"> kn</span>
+  </div>
+
   <section id="routing" hidden>
     <h2>Windrouting</h2>
     <label for="dep">Abfahrt</label>
     <input id="dep" type="datetime-local" autocomplete="off">
+    <div class="mode" role="radiogroup" aria-label="Rechnen mit">
+      <label><input type="radio" name="mode" value="mean" checked>Mittlerer Wind</label><label><input type="radio" name="mode" value="gust">Böen</label>
+    </div>
     <button id="go" type="button" class="main">Routing starten</button>
     <p id="rmsg" role="status" hidden></p>
     <div class="row" id="offer" hidden><button id="loadWind" type="button">Wind laden</button><button id="useOld" type="button">Mit altem Stand rechnen</button></div>
@@ -117,7 +135,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
 <main id="map" aria-label="Karte"></main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=1"></script>
+<script src="routing.js?v=2"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -316,13 +334,13 @@ const draw = refit => {
 /* ---------- Windrouting ---------- */
 const MIN_LEG = 3;                                         // sm; dichter liegende Punkte lohnen kein Windrouting
 const HOUR = 3600e3;
-let job = 0, depEdited = false;
+let job = 0, depEdited = false, last = null;                // last: {plan, dep} der angezeigten Ergebnisse
 const two = n => String(n).padStart(2, '0');
 const setNow = () => { const d = new Date(); $('dep').value = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' + two(d.getHours()) + ':' + two(d.getMinutes()); };
 const when = t => new Date(t).toLocaleString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'});
 const span = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + two(m % 60) + ' min'; };
 const rsay = (t, bad) => { $('rmsg').textContent = t; $('rmsg').hidden = !t; $('rmsg').className = bad ? 'bad' : ''; };
-const clearRouting = () => { job++; rsay(''); $('offer').hidden = true; $('results').replaceChildren(); $('go').disabled = false; windLayer?.clearLayers(); };
+const clearRouting = () => { job++; last = null; rsay(''); $('offer').hidden = true; $('results').replaceChildren(); $('go').disabled = false; windLayer?.clearLayers(); };
 
 /* Der zuletzt geladene Wind liegt in IndexedDB, damit das Routing auch ohne Netz geht */
 let wind = null;
@@ -332,7 +350,7 @@ const db = (mode, act) => new Promise((ok, no) => {
   o.onerror = () => no(o.error);
   o.onsuccess = () => { const t = o.result.transaction('wind', mode), q = act(t.objectStore('wind')); t.oncomplete = () => { o.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { o.result.close(); no(t.error); }; };
 });
-const storedWind = async () => { if (!wind) try { wind = await db('readonly', s => s.get('last')) || null; } catch {} return wind; };
+const storedWind = async () => { if (!wind) try { wind = await db('readonly', s => s.get('last')) || null; if (wind?.version !== 2) wind = null; } catch {} return wind; };
 
 const getLand = async url => { const r = await fetch(url); if (!r.ok) throw new Error(); return r.json(); };
 const askWind = async url => {
@@ -347,6 +365,15 @@ const askWind = async url => {
     : 'Open-Meteo meldet einen Fehler' + (why ? ': ' + why : '.'));
 };
 
+const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed'];
+const gustMode = () => document.querySelector('[name=mode]:checked').value === 'gust';
+/* Motoreinstellung; null = kein Motor (Grenze 0). Wirft bei ungültigen Werten */
+const readMotor = () => {
+  const [limit, after, kn] = FIELDS.map(id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '.')));
+  if (limit === 0) return null;
+  if (!(limit > 0 && limit <= 15 && after >= 0 && after <= 600 && kn >= 1 && kn <= 15)) throw new Error('Bitte die Werte beim Motor prüfen.');
+  return {limit, after: after * 60, kn};
+};
 const startRouting = async () => {
   clearRouting();
   const me = job, alive = () => me === job, pts = current().pts;
@@ -354,6 +381,7 @@ const startRouting = async () => {
   const close = pts.slice(1).map((q, i) => [i + 1, Routing.nm(pts[i], q)]).filter(x => x[1] < MIN_LEG);
   if (close.length) return rsay('Die Wegpunkte liegen zu dicht: Zwischen Punkt ' + close[0][0] + ' und ' + (close[0][0] + 1) + ' sind es nur ' + num(close[0][1]) + ' sm. ' +
     (pts.length > 2 ? 'Bitte lösche Wegpunkte, bis nur noch Start, Ziel und wenige Zwischenpunkte mit mindestens ' + MIN_LEG + ' sm Abstand übrig sind.' : 'Für ein Windrouting sollten es mindestens ' + MIN_LEG + ' sm sein.'), true);
+  try { readMotor(); } catch (err) { return rsay(err.message, true); }
   if (!depEdited) setNow();
   const dep = new Date($('dep').value).getTime();
   $('go').disabled = true;
@@ -381,28 +409,32 @@ const startRouting = async () => {
 };
 const fail = me => err => { if (me === job) { rsay(err.message, true); $('go').disabled = false; } };
 const sailAll = async (plan, dep, me) => {
-  const alive = () => me === job, speed = Routing.makeSpeed(polar);
+  const alive = () => me === job, speed = Routing.makeSpeed(polar), gust = gustMode(), opt = {gust, motor: readMotor()};
   for (const m of Routing.MODELS) {
     const w = wind.models[m.id];
     if (!w) continue;
     rsay('Rechne ' + m.name + ' …');
     await new Promise(r => setTimeout(r, 20));
     const end = (w.t0 + (w.nt - 1) * 3600) * 1000, early = dep < w.t0 * 1000;
-    const res = early || dep >= end ? null : await Routing.sail(plan, w, speed, dep / 1000, alive);
+    const none = gust && !w.g, res = none || early || dep >= end ? null : await Routing.sail(plan, w, speed, dep / 1000, alive, opt);
     if (!alive()) return;
     const li = document.createElement('li'), dot = document.createElement('i'), n = document.createElement('b'), d = document.createElement('span'), x = document.createElement('small');
     dot.style.background = m.color; n.textContent = m.name;
     if (res) {
-      d.textContent = span((res.end - res.start) * 1000); x.textContent = 'Ankunft ' + when(res.end * 1000) + ', ' + num(res.nm) + ' sm';
+      d.textContent = span((res.end - res.start) * 1000); 
+      const kn = v => Math.round(v) + ' kn';
+      x.append('Ankunft ' + when(res.end * 1000) + ', ' + num(res.nm) + ' sm', document.createElement('br'), 'Wind bis ' + kn(res.wind) + (w.g ? ', Böen bis ' + kn(res.gust) : ''));
+      if (res.motor >= 60) x.append(document.createElement('br'), 'Davon unter Motor ' + span(res.motor * 1000));
       if (map) {
         const ll = res.pts.map(q => [q.lat, q.lon]);
         L.polyline(ll, {color: '#fff', weight: 7, opacity: .8, interactive: false}).addTo(windLayer);
         L.polyline(ll, {color: m.color, weight: 4, className: 'wr', interactive: false}).addTo(windLayer);
       }
-    } else x.textContent = early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
+    } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
     li.append(dot, n, d, x); $('results').append(li);
   }
-  const notes = ['Wind von ' + when(wind.fetched) + '.'];
+  last = {plan, dep};
+  const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
   if (plan.margin < .3) notes.push('Enge Stelle: Dort hält die Route nur ' + (plan.margin ? num(plan.margin) + ' sm Abstand zum Land.' : 'knapp Abstand zum Land.'));
   rsay(notes.join(' ')); $('go').disabled = false;
   if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {padding: [50, 50]});
@@ -446,6 +478,13 @@ $('swap').onclick = () => { [current().pts, ...undo].forEach(a => a.reverse()); 
 $('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
 $('dep').onchange = () => { depEdited = !!$('dep').value; if (!depEdited) setNow(); clearRouting(); };
 setNow();
+// Umschalten zwischen mittlerem Wind und Böen rechnet dieselbe Route neu
+document.querySelectorAll('[name=mode]').forEach(e => { e.onchange = () => {
+  const l = last; clearRouting();
+  if (l) { $('go').disabled = true; sailAll(l.plan, l.dep, job).catch(fail(job)); }
+}; });
+try { const m = JSON.parse(localStorage.getItem(MOTOR)); if (m) FIELDS.forEach((id, i) => { $(id).value = m[i]; }); } catch {}
+FIELDS.forEach(id => { $(id).onchange = () => { clearRouting(); try { localStorage.setItem(MOTOR, JSON.stringify(FIELDS.map(f => $(f).value))); } catch {} }; });
 $('go').onclick = startRouting;
 $('fit').onclick = fit;
 $('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };

@@ -25,7 +25,8 @@ const Routing = (() => {
           pts.forEach((a, i) => {
             const b = pts[(i + 1) % pts.length], e = [a[0], a[1], b[0], b[1]];
             edges.push(e);
-            // Schnittkanten an der Kachelgrenze liegen im Land und stören nicht
+            // Schnittkanten auf der Kachelgrenze liegen mitten im Land, sie sind keine Küste
+            if (a[0] === b[0] && (a[0] === x || a[0] === x + 1) || a[1] === b[1] && (a[1] === my(y) || a[1] === my(y + 1))) return;
             for (let cx = Math.floor(Math.min(a[0], b[0]) / CELL); cx <= Math.floor(Math.max(a[0], b[0]) / CELL); cx++)
               for (let cy = Math.floor(Math.min(a[1], b[1]) / CELL); cy <= Math.floor(Math.max(a[1], b[1]) / CELL); cy++) {
                 const k = cellKey(cx, cy), c = grid.get(k); c ? c.push(e) : grid.set(k, [e]);
@@ -112,6 +113,13 @@ const Routing = (() => {
       const p = Math.min(w * 2, TW - 1.001), i = p | 0, u = p - i, k = Math.min(a | 0, TA - 2), t = a - k, o = i * TA + k;
       return (tab[o] * (1 - t) + tab[o + 1] * t) * (1 - u) + (tab[o + TA] * (1 - t) + tab[o + TA + 1] * t) * u;
     };
+    // Fahrt unter Segeln auf einem segelbaren Kurs: zu hoch oder zu tief zählt der beste Kreuzwinkel
+    const up = [], down = [];
+    for (let i = 0; i < TW; i++) {
+      let u = 0, d = 0; up[i] = 45; down[i] = 180;
+      for (let a = 0; a < TA; a++) { const x = tab[i * TA + a] * Math.cos(a * RAD); if (x > u + 1e-6) { u = x; up[i] = a; } if (-x > d + 1e-6) { d = -x; down[i] = a; } }
+    }
+    f.best = (w, a) => { const i = Math.min(Math.round(w * 2), TW - 1); return f(w, Math.min(Math.max(a, up[i]), down[i])); };
     f.max = tab.reduce((m, x) => Math.max(m, x), 0);
     return f;
   };
@@ -119,17 +127,27 @@ const Routing = (() => {
   /* ---------- Fahrzeit ----------
      wind: {lon0, lat0, step, nx, ny, t0, nt, u, v}, stündlich, kn. Ohne wind: konstante Fahrt (nur Wegsuche) */
   const TACK = 60;                                          // Sekunden je Wende oder Halse
-  const makeSailor = (wind, speed) => {
-    const end = wind ? wind.t0 + (wind.nt - 1) * 3600 : Infinity, vmax = wind ? speed.max : 6;
-    const s = {vmax, end, tack: 0};
-    // Zeit nach der Strecke; setzt s.tack (+1 / -1 = Wind von Steuerbord / Backbord)
-    s.go = (x1, y1, x2, y2, t, tack) => {
+  /* opt: {gust: mit Böen statt mittlerem Wind rechnen, motor: {limit kn, after s, kn} oder null}
+     Der Motor läuft, sobald die mögliche Fahrt unter Segeln after Sekunden lang unter limit lag, und geht aus, wenn sie wieder darüber liegt.
+     Maßgeblich ist der Kurs entlang des kürzesten Wegs (s.path), sonst lohnten sich Umwege, nur damit der Motor anspringt */
+  const makeSailor = (wind, speed, opt = {}) => {
+    const motor = opt.motor || null, end = wind ? wind.t0 + (wind.nt - 1) * 3600 : Infinity;
+    const vmax = wind ? Math.max(speed.max, motor ? motor.kn : 0) : 6;
+    const s = {vmax, end, tack: 0, slow: 0, log: null, path: null};
+    // Zeit nach der Strecke; setzt s.tack (+1 / -1 = Wind von Steuerbord / Backbord, 0 = Motor) und s.slow (Sekunden unter der Grenze)
+    s.go = (x1, y1, x2, y2, t, tack, slow) => {
       const dx = x2 - x1, dy = y2 - y1, nm = Math.hypot(dx, dy) * nmPer((y1 + y2) / 2);
       if (!wind) { s.tack = 0; return t + nm / vmax * 3600; }
       const course = Math.atan2(dx, dy) / RAD;
-      let done = 0, now = 0;
-      if (nm === 0) { s.tack = tack; return t; }
-      while (done < nm) {
+      let done = 0, way = course;
+      if (motor && s.path) {
+        const mx = x1 + dx / 2, my2 = y1 + dy / 2; let d = Infinity;
+        for (let i = 1; i < s.path.length; i++) {
+          const p = s.path[i - 1], q = s.path[i], e = ptSeg(mx, my2, p.x, p.y, q.x, q.y);
+          if (e < d) { d = e; way = Math.atan2(q.x - p.x, q.y - p.y) / RAD; }
+        }
+      }
+      while (nm - done > 1e-6) {
         if (t > end) return Infinity;
         const part = Math.min(2, nm - done), f = (done + part / 2) / nm;
         const px = Math.min(Math.max((x1 + dx * f - wind.lon0) / wind.step, 0), wind.nx - 1.001);
@@ -138,19 +156,26 @@ const Routing = (() => {
         const ix = px | 0, iy = py | 0, fx = px - ix, fy = py - iy, o = it * wind.nx * wind.ny + iy * wind.nx + ix, r = wind.nx, q = wind.nx * wind.ny;
         const mix = g => ((g[o] * (1 - fx) + g[o + 1] * fx) * (1 - fy) + (g[o + r] * (1 - fx) + g[o + r + 1] * fx) * fy) * (1 - ft) +
           ((g[o + q] * (1 - fx) + g[o + q + 1] * fx) * (1 - fy) + (g[o + q + r] * (1 - fx) + g[o + q + r + 1] * fx) * fy) * ft;
-        const u = mix(wind.u), v = mix(wind.v), w = Math.hypot(u, v);
+        const u = mix(wind.u), v = mix(wind.v), mean = Math.hypot(u, v), w = opt.gust ? Math.max(mean, mix(wind.g)) : mean;
         let a = Math.atan2(-u, -v) / RAD - course;          // Richtung, aus der es weht, relativ zum Bug
         a = ((a + 540) % 360) - 180;
-        now = a >= 0 ? 1 : -1;
-        if (tack && now !== tack && Math.abs(a) < 175) t += TACK;
-        tack = now;
-        const kn = speed(w, Math.abs(a));
-        if (kn < .05) { t += 900; continue; }               // Flaute: warten
-        const go = Math.min(part, kn * .5);                 // höchstens 30 Minuten mit demselben Wind
-        t += go / kn * 3600; done += go;
-        if (nm - done < 1e-6) break;
+        const abs = Math.abs(a), weak = motor && speed.best(w, Math.abs((Math.atan2(-u, -v) / RAD - way + 900) % 360 - 180)) < motor.limit;
+        if (!weak) slow = 0;
+        const engine = weak && slow >= motor.after - 1;
+        let kn, left = 1800;                                // höchstens 30 Minuten mit demselben Wind
+        if (engine) { kn = motor.kn; tack = 0; } else {
+          const now = a >= 0 ? 1 : -1;
+          if (tack && now !== tack && abs < 175) t += TACK;
+          tack = now; kn = speed(w, abs);
+          if (weak) left = Math.min(left, motor.after - slow);
+        }
+        if (kn < .05) left = Math.min(left, 900);           // Flaute: warten
+        const go = kn < .05 ? 0 : Math.min(part, kn * left / 3600), dt = go ? go / kn * 3600 : left;
+        if (s.log) { s.log.wind = Math.max(s.log.wind, mean); if (wind.g) s.log.gust = Math.max(s.log.gust, mix(wind.g)); if (engine) s.log.motor += dt; }
+        t += dt; done += go;
+        if (weak && !engine) slow += dt;
       }
-      s.tack = tack;
+      s.tack = tack; s.slow = slow;
       return t > end ? Infinity : t;
     };
     return s;
@@ -175,7 +200,7 @@ const Routing = (() => {
     };
   };
   /* leg: {a, b, margin, ends, box, cache}; Ergebnis: Punkte oder null */
-  const search = async (leg, sailor, t0, alive) => {
+  const search = async (leg, sailor, t0, alive, init = {tack: 0, slow: 0}) => {
     const {a, b, margin, ends, box, cache} = leg;
     const scale = nmPer((a.y + b.y) / 2), len = Math.hypot(b.x - a.x, b.y - a.y);
     const H = Math.min(4, Math.max(.15, len * scale / 60)) / scale;
@@ -183,7 +208,7 @@ const Routing = (() => {
     const N = 2 ** 20, id = (i, j) => (i + N) * 2 * N + j + N;
     const cosMin = Math.min(nmPer(box[1]), nmPer(box[3])), h = (x, y) => Math.hypot(b.x - x, b.y - y) * cosMin / sailor.vmax * 3600;
     const best = new Map(), open = heap(), GOAL = -1;
-    const start = {i: 0, j: 0, x: a.x, y: a.y, t: t0, tack: 0, from: null, key: id(0, 0) * 3};
+    const start = {i: 0, j: 0, x: a.x, y: a.y, t: t0, tack: init.tack, slow: init.slow, from: null, key: id(0, 0) * 3 + init.tack + 1};
     best.set(start.key, t0); open.push(t0 + h(a.x, a.y), start);
     let tick = performance.now();
     while (open.size) {
@@ -196,11 +221,11 @@ const Routing = (() => {
         let ok = cache.get(ck);
         if (ok === undefined) { ok = free(n.x, n.y, x, y, margin, ends); cache.set(ck, ok); }
         if (!ok) return;
-        const t = sailor.go(n.x, n.y, x, y, n.t, n.tack);
+        const t = sailor.go(n.x, n.y, x, y, n.t, n.tack, n.slow);
         if (t === Infinity) return;
         const k = key === GOAL ? GOAL : key * 3 + sailor.tack + 1, old = best.get(k);
         if (old !== undefined && old <= t) return;
-        best.set(k, t); open.push(t + (key === GOAL ? 0 : h(x, y)), {i, j, x, y, t, tack: sailor.tack, from: n, key: k});
+        best.set(k, t); open.push(t + (key === GOAL ? 0 : h(x, y)), {i, j, x, y, t, tack: sailor.tack, slow: sailor.slow, from: n, key: k});
       };
       if (db < 5 * H) reach(GOAL, 0, 0, b.x, b.y, nid * 400 + 399);
       for (let k = 0; k <= K; k++) {
@@ -217,9 +242,9 @@ const Routing = (() => {
     return null;
   };
   /* Glätten: überflüssige Knicke entfernen und die übrigen verschieben, solange es schneller wird */
-  const polish = async (leg, sailor, t0, pts, alive) => {
+  const polish = async (leg, sailor, t0, pts, alive, init) => {
     const {margin, ends} = leg, ok = (p, q) => free(p.x, p.y, q.x, q.y, margin, ends);
-    const run = list => { let t = t0, k = 0; for (let i = 1; i < list.length; i++) { t = sailor.go(list[i - 1].x, list[i - 1].y, list[i].x, list[i].y, t, k); if (t === Infinity) return t; k = sailor.tack; } return t; };
+    const run = list => { let t = t0, k = init.tack, w = init.slow; for (let i = 1; i < list.length; i++) { t = sailor.go(list[i - 1].x, list[i - 1].y, list[i].x, list[i].y, t, k, w); if (t === Infinity) return t; k = sailor.tack; w = sailor.slow; } return t; };
     let best = run(pts), step = Math.hypot(leg.b.x - leg.a.x, leg.b.y - leg.a.y) / 40;
     const drop = () => { for (let again = true; again;) { again = false; for (let i = 1; i < pts.length - 1; i++) {
       const c = pts.filter((_, k) => k !== i), t = run(c);
@@ -235,7 +260,9 @@ const Routing = (() => {
       }
       drop(); await pause(); if (!alive()) return null;
     }
-    return {pts, t: best};
+    sailor.log = {wind: 0, gust: 0, motor: 0};
+    const t = run(pts), end = {tack: sailor.tack, slow: sailor.slow}, log = sailor.log; sailor.log = null;
+    return {pts, t, end, log};
   };
 
   /* ---------- Planung ----------
@@ -269,9 +296,10 @@ const Routing = (() => {
       let leg = null;
       for (const margin of MARGINS) {
         const l = {a: ends[i - 1], b: ends[i], margin, ends: [ends[i - 1], ends[i]], box: [big[0], my(big[1]), big[2], my(big[3])], cache: new Map()};
-        const path = await search(l, ship, 0, alive);
+        const raw = await search(l, ship, 0, alive), fine = raw && await polish(l, ship, 0, raw, alive, {tack: 0, slow: 0});
         if (!alive()) return null;
-        if (path) { leg = l; path.forEach(p => { W = Math.min(W, p.x); O = Math.max(O, p.x); S = Math.min(S, p.y); N = Math.max(N, p.y); }); break; }
+        const path = fine && fine.pts;
+        if (path) { leg = l; l.path = path; path.forEach(p => { W = Math.min(W, p.x); O = Math.max(O, p.x); S = Math.min(S, p.y); N = Math.max(N, p.y); }); break; }
       }
       if (!leg) throw new Error('Zwischen Punkt ' + i + ' und ' + (i + 1) + ' gibt es keinen Weg übers Wasser.');
       legs.push(leg);
@@ -281,16 +309,18 @@ const Routing = (() => {
     return {legs, box, margin: Math.min(...legs.map(l => l.margin))};
   };
   /* sail: schnellste Route für ein Windmodell. t0 in Unix-Sekunden. null = kommt nicht rechtzeitig an */
-  const sail = async (plan, wind, speed, t0, alive) => {
-    const ship = makeSailor(wind, speed), out = []; let t = t0;
+  const sail = async (plan, wind, speed, t0, alive, opt) => {
+    const ship = makeSailor(wind, speed, opt), out = [], log = {wind: 0, gust: 0, motor: 0}; let t = t0, state = {tack: 0, slow: 0};
     for (const leg of plan.legs) {
-      const raw = await search(leg, ship, t, alive);
-      const fine = raw && await polish(leg, ship, t, raw, alive);
+      ship.path = leg.path;
+      const raw = await search(leg, ship, t, alive, state);
+      const fine = raw && await polish(leg, ship, t, raw, alive, state);
       if (!fine || fine.t === Infinity) return null;
-      out.push(...fine.pts.slice(out.length ? 1 : 0)); t = fine.t;
+      out.push(...fine.pts.slice(out.length ? 1 : 0)); t = fine.t; state = fine.end;
+      log.wind = Math.max(log.wind, fine.log.wind); log.gust = Math.max(log.gust, fine.log.gust); log.motor += fine.log.motor;
     }
     const pts = out.map(p => ({lat: latOf(p.y), lon: p.x}));
-    return {pts, start: t0, end: t, nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
+    return {pts, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
   };
 
   /* ---------- Wind von Open-Meteo ---------- */
@@ -303,14 +333,14 @@ const Routing = (() => {
   ];
   const loadWind = async (box, ask) => {
     const w = box[2] - box[0], h = box[3] - box[1];
-    let step = .0625; while ((Math.ceil(w / step) + 1) * (Math.ceil(h / step) + 1) > 500) step *= 1.05;
+    let step = .0625; while ((Math.ceil(w / step) + 1) * (Math.ceil(h / step) + 1) > 380) step *= 1.03;  // mit Böen zählt jeder Punkt als 1,5 Abfragen, erlaubt sind 600 je Minute
     const nx = Math.ceil(w / step) + 1, ny = Math.ceil(h / step) + 1, at = [];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) at.push([box[0] + i * step, box[1] + j * step]);
     const jobs = [];
     for (let i = 0; i < at.length; i += 100) {
       const part = at.slice(i, i + 100);
       jobs.push(ask('https://api.open-meteo.com/v1/forecast?latitude=' + part.map(p => p[1].toFixed(4)) + '&longitude=' + part.map(p => p[0].toFixed(4)) +
-        '&hourly=wind_speed_10m,wind_direction_10m&models=' + MODELS.map(m => m.id) + '&wind_speed_unit=kn&timeformat=unixtime&forecast_days=7&cell_selection=sea')
+        '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&models=' + MODELS.map(m => m.id) + '&wind_speed_unit=kn&timeformat=unixtime&forecast_days=7&cell_selection=sea')
         .then(r => Array.isArray(r) ? r : [r]));
     }
     const rows = (await Promise.all(jobs)).flat();
@@ -323,10 +353,17 @@ const Routing = (() => {
       if (nt < 12) continue;
       const u = new Float32Array(nt * at.length), v = new Float32Array(nt * at.length);
       cols.forEach(([kn, dir], k) => { for (let t = 0; t < nt; t++) { u[t * at.length + k] = -kn[t] * Math.sin(dir[t] * RAD); v[t * at.length + k] = -kn[t] * Math.cos(dir[t] * RAD); } });
-      models[id] = {lon0: box[0], lat0: box[1], step, nx, ny, t0: time[0], nt, u, v};
+      // Böen gelten für die Zeit davor, darum können am Anfang Werte fehlen: dann zählt der nächste
+      const gusts = rows.map(r => r.hourly['wind_gusts_10m_' + id]);
+      let g = null;
+      if (gusts.every(c => c && c.slice(0, nt).filter(x => x != null).length >= nt * .8)) {
+        g = new Float32Array(nt * at.length);
+        gusts.forEach((c, k) => { let next = null; for (let t = nt - 1; t >= 0; t--) { if (c[t] != null) next = c[t]; g[t * at.length + k] = Math.max(next ?? 0, cols[k][0][t]); } });
+      }
+      models[id] = {lon0: box[0], lat0: box[1], step, nx, ny, t0: time[0], nt, u, v, g};
     }
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
-    return {box, fetched: Date.now(), models};
+    return {version: 2, box, fetched: Date.now(), models};
   };
   return {MODELS, plan, sail, loadWind, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();
