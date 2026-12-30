@@ -58,7 +58,11 @@ dialog{width:min(520px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border
 dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-left:20px}dialog li{display:list-item;border:0;margin-bottom:12px}dialog a{color:#1b4fa0;font-weight:600}
 #dep{width:100%;min-height:44px;font:inherit;padding:8px 12px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);-webkit-appearance:none;appearance:none}
 .main{width:100%;margin-top:8px;background:var(--ink);color:#fff;font-weight:600}
-.motor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.motor{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;gap:6px 4px;align-items:center}
+.q{width:36px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
+.q i{width:26px;height:26px;border:1px solid var(--ink);border-radius:50%;font:italic 700 15px/24px Georgia,serif;text-align:center}
+.cap{display:flex;justify-content:space-between;align-items:center}.cap .check{margin:0}
+.cap+.mode{margin-top:0}
 .motor span{display:grid;grid-template-columns:72px 30px;align-items:center;gap:6px}
 .motor input{font:inherit;width:72px;min-height:44px;padding:8px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);text-align:right}
 .mode{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
@@ -101,22 +105,24 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
   </div>
   <p id="polar" role="status">Noch keine Polar geladen.</p>
   <div class="motor">
-    <label for="bLwl">Wasserlinienlänge</label><span><input id="bLwl" type="number" inputmode="decimal" min="4" max="40" step="0.01" value="11.69"> m</span>
-    <label for="bWave">Wellenbremse (100 normal, 0 aus)</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span>
-    <label for="bPerf">Leistung der Polar (100 unverändert)</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span>
+    <label for="bLwl">Wasserlinienlänge</label><span><input id="bLwl" type="number" inputmode="decimal" min="4" max="40" step="0.01" value="11.69"> m</span><button class="q" type="button" data-help="bLwl" aria-label="Info: Wasserlinienlänge"><i>i</i></button>
+    <label for="bWave">Wellenbremse</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span><button class="q" type="button" data-help="bWave" aria-label="Info: Wellenbremse"><i>i</i></button>
+    <label for="bPerf">Leistung der Polar</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span><button class="q" type="button" data-help="bPerf" aria-label="Info: Leistung der Polar"><i>i</i></button>
+    <label for="bNight">Leistung bei Nacht</label><span><input id="bNight" type="number" inputmode="numeric" min="10" max="100" step="5" value="60"> %</span><button class="q" type="button" data-help="bNight" aria-label="Info: Leistung bei Nacht"><i>i</i></button>
   </div>
 
   <h2>Motor</h2>
   <div class="motor">
-    <label for="mLimit">Motor an, wenn die Fahrt unter Segeln unter</label><span><input id="mLimit" type="number" inputmode="decimal" min="0" max="15" step="0.1" value="3"> kn</span>
-    <label for="mAfter">liegt, und zwar länger als</label><span><input id="mAfter" type="number" inputmode="numeric" min="0" max="600" step="1" value="30"> min</span>
-    <label for="mSpeed">Fahrt unter Motor</label><span><input id="mSpeed" type="number" inputmode="decimal" min="1" max="15" step="0.1" value="6"> kn</span>
+    <label for="mLimit">Motor an unter</label><span><input id="mLimit" type="number" inputmode="decimal" min="0" max="15" step="0.1" value="3"> kn</span><button class="q" type="button" data-help="mLimit" aria-label="Info: Motor an unter"><i>i</i></button>
+    <label for="mAfter">Motor an nach</label><span><input id="mAfter" type="number" inputmode="numeric" min="0" max="600" step="1" value="30"> min</span><button class="q" type="button" data-help="mAfter" aria-label="Info: Motor an nach"><i>i</i></button>
+    <label for="mSpeed">Fahrt unter Motor</label><span><input id="mSpeed" type="number" inputmode="decimal" min="1" max="15" step="0.1" value="6"> kn</span><button class="q" type="button" data-help="mSpeed" aria-label="Info: Fahrt unter Motor"><i>i</i></button>
   </div>
 
   <section id="routing" hidden>
     <h2>Windrouting</h2>
-    <label for="dep">Abfahrt</label>
+    <div class="cap"><label for="dep">Abfahrt</label><button class="q" type="button" data-help="dep" aria-label="Info: Abfahrt"><i>i</i></button></div>
     <input id="dep" type="datetime-local" autocomplete="off">
+    <div class="cap"><span>Rechnen mit</span><button class="q" type="button" data-help="mode" aria-label="Info: Rechnen mit"><i>i</i></button></div>
     <div class="mode" role="radiogroup" aria-label="Rechnen mit">
       <label><input type="radio" name="mode" value="mean" checked>Mittlerer Wind</label><label><input type="radio" name="mode" value="gust">Böen</label>
     </div>
@@ -140,7 +146,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
     <ol id="list"></ol>
   </section>
 
-  <label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label>
+  <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
   <p class="note">Ohne Tiefen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
 </aside>
 <dialog id="info2" aria-labelledby="info2h">
@@ -155,6 +161,11 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
   <p>Passend sind Tabellen als .pol, .csv oder .txt mit Wind in Knoten in der ersten Zeile und Winkeln in der ersten Spalte. Die Werte gelten meist für ideale Bedingungen, beladen ist eine Fahrtenyacht oft langsamer.</p>
   <button id="infoClose" type="button">Schließen</button>
 </dialog>
+<dialog id="help" aria-labelledby="helpT">
+  <h2 id="helpT"></h2>
+  <div id="helpX"></div>
+  <button type="button" id="helpClose">Schließen</button>
+</dialog>
 <div id="stage">
   <main id="map" aria-label="Karte"></main>
   <div id="timebar" hidden>
@@ -167,7 +178,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=6"></script>
+<script src="routing.js?v=7"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -399,13 +410,13 @@ const askWind = async (url, tries = 4) => {
     : 'Open-Meteo meldet einen Fehler' + (why ? ': ' + why : '.'));
 };
 
-const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave', 'bPerf'];
+const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave', 'bPerf', 'bNight'];
 const gustMode = () => document.querySelector('[name=mode]:checked').value === 'gust';
 const field = id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '.'));
 const readBoat = () => {
-  const lwl = field('bLwl'), wave = field('bWave'), perf = field('bPerf');
-  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300 && perf >= 30 && perf <= 120)) throw new Error('Bitte die Werte beim Boot prüfen: Wasserlinienlänge, Wellenbremse und Leistung der Polar.');
-  return {lwl, wave, perf};
+  const lwl = field('bLwl'), wave = field('bWave'), perf = field('bPerf'), night = field('bNight');
+  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300 && perf >= 30 && perf <= 120 && night >= 10 && night <= 100)) throw new Error('Bitte die Werte beim Boot prüfen: Wasserlinienlänge, Wellenbremse, Leistung der Polar und Leistung bei Nacht.');
+  return {lwl, wave, perf, night};
 };
 /* Motoreinstellung; null = kein Motor (Grenze 0). Wirft bei ungültigen Werten */
 const readMotor = () => {
@@ -579,7 +590,7 @@ const modelInfo = (m, w) => {
   box.append(sum, dl); return box;
 };
 const sailAll = async (plan, dep, me) => {
-  const alive = () => me === job, boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
+  const alive = () => me === job, boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), night: boat.night, sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
   for (const m of Routing.MODELS) {
     const w = wind.models[m.id];
     if (!w) continue;
@@ -655,6 +666,36 @@ $('polarFile').onchange = async e => {
     clearRouting(); showPolar();
   } catch (err) { showPolar(err.message); }
 };
+const HELP = {
+  bLwl: ['Wasserlinienlänge', 'Länge des Rumpfs an der Wasserlinie, nicht die Gesamtlänge. Sie steht im Datenblatt des Boots.',
+    'Sie bestimmt, wie stark Wellen bremsen: Dieselbe Welle bremst ein kurzes Boot mehr als ein langes. Auf die Fahrt bei glattem Wasser hat sie keinen Einfluss, die steht in der Polar.'],
+  bWave: ['Wellenbremse', 'Wie stark Wellen das Boot bremsen, unter Segeln und unter Motor. 100 % ist die normale Rechnung, 50 % die halbe Wirkung, 0 % schaltet sie aus.',
+    'Hohe Wellen bremsen mehr als niedrige und kurze mehr als lange. Von vorn wirken sie am stärksten, von achtern gar nicht. Beispiel: 1,5 m Welle mit 4,5 s Periode genau von vorn kostet bei 11,69 m Wasserlinie rund 16 % Fahrt. Mehr als 50 % zieht die App nie ab.'],
+  bPerf: ['Leistung der Polar', 'Wie viel von der Polar dein Boot wirklich schafft. Polaren gelten für ideale Bedingungen, eine beladene Fahrtenyacht ist meist langsamer. 100 % lässt die Polar unverändert.',
+    'Der Wert gilt für jeden Wind und jeden Winkel unter Segeln: Bei 85 % werden aus 7 kn rund 6 kn. Auf die Fahrt unter Motor wirkt er nicht. Zum Einstellen vergleichst du berechnete und echte Fahrzeiten.'],
+  bNight: ['Leistung bei Nacht', 'Wie schnell du nachts segelst, zum Beispiel weil du früher reffst. 100 % heißt so schnell wie am Tag.',
+    'Der Wert kommt zur Leistung der Polar dazu: Bei 85 % und 60 % bleiben nachts 51 % der Polar. Als Nacht gilt die Zeit vom Ende der astronomischen Abenddämmerung bis zum Beginn der Morgendämmerung, also wenn die Sonne mehr als 18 Grad unter dem Horizont steht. Die App berechnet das für Ort und Datum.',
+    'Auf die Fahrt unter Motor wirkt er nicht. Weil du nachts langsamer segelst, springt der Motor aber eher an.'],
+  mLimit: ['Motor an unter', 'Liegt die Fahrt unter Segeln unter diesem Wert, rechnet die App nach der eingestellten Wartezeit mit Motor. 0 kn schaltet den Motor ganz aus.',
+    'Es zählt die Fahrt durchs Wasser in Richtung des nächsten Wegpunkts, nach Abzug von Leistung, Nacht und Wellen. Ist sie wieder höher, segelt das Boot weiter. Motorstrecken sind auf der Karte gestrichelt.'],
+  mAfter: ['Motor an nach', 'So lange muss die Fahrt unter Segeln unter der Grenze liegen, bevor der Motor angeht. Bis dahin segelt das Boot langsam weiter.',
+    'Bei 0 min geht der Motor sofort an. Ein hoher Wert bedeutet mehr Segeln, aber bei Flaute eine spätere Ankunft.'],
+  mSpeed: ['Fahrt unter Motor', 'Marschfahrt durchs Wasser, wenn der Motor läuft.',
+    'Mit dieser Fahrt rechnet die App auf allen Motorstrecken. Wellen und Strömung wirken auch hier, die Polar und ihre Prozentwerte nicht.'],
+  dep: ['Abfahrt', 'Datum und Uhrzeit, zu der du am Start losfährst. Voreingestellt ist jetzt.',
+    'Ab diesem Zeitpunkt nimmt die App Stunde für Stunde Wind, Wellen und Strömung aus der Vorhersage. Eine andere Abfahrt kann deshalb Route und Fahrzeit deutlich ändern. Reicht ein Windmodell nicht bis zur Ankunft, gibt es dafür kein Ergebnis.'],
+  mode: ['Mittlerer Wind oder Böen', 'Mittlerer Wind ist der normale Vorhersagewind. Böen sind die vorhergesagten Windspitzen.',
+    'Mit „Böen“ rechnet die App so, als würde der Wind ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert. Für die Fahrzeit ist der mittlere Wind die bessere Wahl.'],
+  marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.']
+};
+document.querySelectorAll('.q').forEach(b => b.onclick = () => {
+  const [head, ...text] = HELP[b.dataset.help];
+  $('helpT').textContent = head;
+  $('helpX').replaceChildren(...text.map(x => { const p = document.createElement('p'); p.textContent = x.replace(/(\d) /g, '$1\u00a0'); return p; }));
+  $('help').showModal();
+});
+$('helpClose').onclick = () => $('help').close();
+$('help').onclick = e => { if (e.target === $('help')) $('help').close(); };
 $('polarInfo').onclick = () => $('info2').showModal();
 $('infoClose').onclick = () => $('info2').close();
 $('info2').onclick = e => { if (e.target === $('info2')) $('info2').close(); };

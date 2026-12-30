@@ -161,11 +161,24 @@ const Routing = (() => {
   const mix8 = g => g[at8[0]] * wt8[0] + g[at8[1]] * wt8[1] + g[at8[2]] * wt8[2] + g[at8[3]] * wt8[3] + g[at8[4]] * wt8[4] + g[at8[5]] * wt8[5] + g[at8[6]] * wt8[6] + g[at8[7]] * wt8[7];
   const turn = a => ((a + 540) % 360 + 360) % 360 - 180;    // Winkel auf -180 bis 180 Grad
 
-  /* opt: {gust: mit Böen statt mittlerem Wind rechnen, motor: {limit kn, after s, kn} oder null, sea: aus prepareSea oder null}
+  /* Astronomische Nacht: Sonne mehr als 18 Grad unter dem Horizont. Ergebnis > 0 in der Nacht (Sinus-Abstand zur Grenze) */
+  const LIMIT = Math.sin(-18 * RAD), suns = new Map();
+  const dark = (lat, lon, t) => {
+    const hour = Math.floor(t / 3600); let q = suns.get(hour);
+    if (!q) {
+      const n = (hour * 3600 + 1800) / 86400 - 10957.5, g = (357.528 + .9856003 * n) * RAD;       // Tage seit 1.1.2000, 12 Uhr UTC
+      const l = (280.46 + .9856474 * n + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, e = 23.436 * RAD, d = Math.asin(Math.sin(e) * Math.sin(l));
+      q = {sin: Math.sin(d), cos: Math.cos(d), ra: Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / RAD}; suns.set(hour, q);
+    }
+    const side = 280.46062 + 360.98564737 * (t / 86400 - 10957.5) + lon - q.ra;
+    return LIMIT - Math.sin(lat * RAD) * q.sin - Math.cos(lat * RAD) * q.cos * Math.cos(side * RAD);
+  };
+
+  /* opt: {gust: mit Böen statt mittlerem Wind rechnen, motor: {limit kn, after s, kn} oder null, sea: aus prepareSea oder null, night: Prozent der Fahrt unter Segeln in der Nacht}
      Der Motor läuft, sobald die mögliche Fahrt unter Segeln after Sekunden lang unter limit lag, und geht aus, wenn sie wieder darüber liegt.
      Maßgeblich ist der Kurs entlang des kürzesten Wegs (s.path), sonst lohnten sich Umwege, nur damit der Motor anspringt */
   const makeSailor = (wind, speed, opt = {}) => {
-    const motor = opt.motor || null, sea = opt.sea || null, end = wind ? wind.t0 + (wind.nt - 1) * 3600 : Infinity;
+    const motor = opt.motor || null, sea = opt.sea || null, night = (opt.night ?? 100) / 100, end = wind ? wind.t0 + (wind.nt - 1) * 3600 : Infinity;
     // Höchstmögliche Fahrt bei diesem Wind: je genauer, desto weniger muss die Suche prüfen
     let vmax = 6;
     if (wind) {
@@ -203,13 +216,19 @@ const Routing = (() => {
           }
           u -= cx; v -= cy;                                 // fürs Segeln zählt der Wind relativ zum Wasser
         }
+        let left = 1800, dim = 1;                           // höchstens 30 Minuten mit denselben Werten, nicht über den Wechsel von Tag und Nacht hinweg
+        if (night < 1) {
+          const now = dark(lat, lon, t);
+          if (now > 0) dim = night;
+          if (Math.abs(now) < .14) { const then = dark(lat, lon, t + left); if (now > 0 !== then > 0) left = Math.max(1, left * now / (now - then) + 1); }
+        }
         const w = Math.hypot(u, v), from = Math.atan2(-u, -v) / RAD;
         const loss = (amp, dir, head) => amp > 0 ? Math.min(.5, amp * Math.max(0, Math.cos(Math.abs(turn(dir - head)) * .8 * RAD))) : 0;
         const calm = head => Math.max(.5, (1 - loss(ampA, dirA, head)) * (1 - loss(ampB, dirB, head)));   // Faktor durch Wellen
         let engine = false, weak = false;
         if (motor) {
           const a = turn(from - way), b = speed.sailable(w, Math.abs(a));
-          weak = speed(w, b) * calm(from - (a < 0 ? -b : b)) < motor.limit;
+          weak = speed(w, b) * dim * calm(from - (a < 0 ? -b : b)) < motor.limit;
           if (!weak) slow = 0;
           engine = weak && slow >= motor.after - 1;
         }
@@ -217,11 +236,10 @@ const Routing = (() => {
         let lead = 0, kn = 0, wave = 1, a = 0, still = 0; const along = cx * sin + cy * cos, cross = cx * cos - cy * sin;
         for (let k = 0; k < (cross ? 3 : 1); k++) {
           const head = course + lead; a = turn(from - head); wave = sea ? calm(head) : 1;
-          still = engine ? motor.kn : speed(w, Math.abs(a)); kn = still * wave;
+          still = engine ? motor.kn : speed(w, Math.abs(a)) * dim; kn = still * wave;
           if (cross) { if (Math.abs(cross) >= kn) { kn = 0; break; } lead = Math.asin(-cross / kn) / RAD; }
         }
         const drift = Math.cos(lead * RAD), over = kn ? kn * drift + along : 0;                              // Fahrt über Grund
-        let left = 1800;                                    // höchstens 30 Minuten mit denselben Werten
         if (engine) tack = 0; else {
           const now = a >= 0 ? 1 : -1;
           if (tack && now !== tack && Math.abs(a) < 175) t += TACK;
@@ -507,6 +525,6 @@ const Routing = (() => {
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
     return {version: 3, box, fetched: Date.now(), models, marine: await marine};
   };
-  return {MODELS, plan, sail, loadWind, prepareSea, windAt, waveAt, currentAt, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
+  return {MODELS, plan, sail, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();
 if (typeof module !== 'undefined') module.exports = Routing;
