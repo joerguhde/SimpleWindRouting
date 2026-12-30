@@ -56,6 +56,7 @@ button:disabled{opacity:.3;cursor:default}
 .key{display:flex;flex-wrap:wrap;gap:2px 18px;border-top:1px solid var(--line);padding:5px 0 4px;font-size:15px}
 .key span,.wind span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.key svg{fill:var(--ink)}.key .dash{stroke:var(--ink);stroke-width:3.5;stroke-dasharray:6 4}
 .wind{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 12px;margin:12px 0}.wind canvas{width:52px;height:30px}
+.bft{width:100%;margin:14px 0 20px;border-collapse:collapse;font-variant-numeric:tabular-nums}.bft caption{text-align:left;font-weight:700;padding-bottom:4px}.bft th,.bft td{width:25%;white-space:nowrap;text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}.bft td:nth-child(even){font-weight:700}.bft tr>:nth-child(3){border-left:1px solid var(--line);padding-left:16px}
 .tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
 .tag:before{display:none}
 .num{background:#fff;border:2px solid var(--route);border-radius:11px;color:var(--ink);font:700 12px/18px -apple-system,system-ui,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
@@ -191,6 +192,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <p>Das Ende mit den Strichen zeigt, woher der Wind kommt. Die Striche ergeben zusammen die Windstärke, gerundet auf 5 kn. Die Farbe gehört zum Wettermodell. In den Beispielen kommt der Wind von links, also aus Westen.</p>
   <div class="wind"><span><canvas data-kn="0"></canvas>unter 2,5 kn</span><span><canvas data-kn="5"></canvas>5 kn</span><span><canvas data-kn="10"></canvas>10 kn</span><span><canvas data-kn="15"></canvas>15 kn</span><span><canvas data-kn="25"></canvas>25 kn</span><span><canvas data-kn="50"></canvas>50 kn</span></div>
   <p>Ein halber Strich steht für 5 kn, ein ganzer für 10 kn, ein Dreieck für 50 kn.</p>
+  <table class="bft"><caption>Knoten in Beaufort</caption><thead><tr><th scope="col">kn</th><th scope="col">Bft</th><th scope="col">kn</th><th scope="col">Bft</th></tr></thead><tbody><tr><td>unter 1</td><td>0</td><td>28–33</td><td>7</td></tr><tr><td>1–3</td><td>1</td><td>34–40</td><td>8</td></tr><tr><td>4–6</td><td>2</td><td>41–47</td><td>9</td></tr><tr><td>7–10</td><td>3</td><td>48–55</td><td>10</td></tr><tr><td>11–16</td><td>4</td><td>56–63</td><td>11</td></tr><tr><td>17–21</td><td>5</td><td>ab 64</td><td>12</td></tr><tr><td>22–27</td><td>6</td><td></td><td></td></tr></tbody></table>
   <h2>Was die App nicht kann</h2>
   <ul>
     <li>Sie kennt keine Wassertiefen, Felsen, Sperrgebiete und Verkehrstrennungsgebiete. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
