@@ -45,6 +45,11 @@ button:disabled{opacity:.3;cursor:default}
 .tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
 .tag:before{display:none}
 .drop #map{outline:6px solid var(--route);outline-offset:-6px}
+.light{background:var(--paper);color:var(--ink);border:1px solid var(--ink)}
+.boat #polarInfo{flex:0 0 44px;border-radius:50%;padding:0;font:italic 700 19px/1 Georgia,serif}
+#polar{margin-top:8px;overflow-wrap:anywhere}#polar.bad{color:#c21807}
+dialog{width:min(520px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:12px;padding:22px;color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-left:20px}dialog li{display:list-item;border:0;margin-bottom:12px}dialog a{color:#1b4fa0;font-weight:600}
 [hidden]{display:none!important}
 @media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#map{grid-row:1}aside{padding-top:18px;padding-left:18px}}
 </style>
@@ -69,9 +74,27 @@ button:disabled{opacity:.3;cursor:default}
     <ol id="list"></ol>
   </section>
 
+  <h2>Boot</h2>
+  <div class="row boat">
+    <label class="file light">Polar öffnen<input id="polarFile" type="file"></label>
+    <button id="polarInfo" type="button" aria-label="Info: Woher bekomme ich eine Polar?">i</button>
+  </div>
+  <p id="polar" role="status">Noch keine Polar geladen.</p>
+
   <label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label>
   <p class="note">Noch keine Prüfung auf Land, Tiefe oder Wind. Nur zur Planung, nicht zum Navigieren.</p>
 </aside>
+<dialog id="info2" aria-labelledby="info2h">
+  <h2 id="info2h">Woher bekomme ich eine Polar?</h2>
+  <p>Die Polar ist eine Tabelle mit der Bootsgeschwindigkeit je Windstärke und Windwinkel. Ist dein Boot nicht dabei, nimm ein möglichst ähnliches.</p>
+  <ul>
+    <li><a href="https://jieter.github.io/orc-data/site/" target="_blank" rel="noopener">ORC Sailboat Data</a><br>Viele vermessene Yachten. Boot suchen, dann „Polar (CSV)“ laden.</li>
+    <li><a href="https://github.com/rgleason/weather_routing_pi/tree/master/data/polars" target="_blank" rel="noopener">OpenCPN-Sammlung</a><br>Rund 700 Dateien, auch viele Fahrtenyachten. Datei antippen, dann das Download-Symbol.</li>
+    <li><a href="https://www.blur.se/boats/" target="_blank" rel="noopener">Blur: Boats &amp; Polars</a><br>Eher Regattaboote. Es passen nur die Textdateien, nicht PDF oder Excel.</li>
+  </ul>
+  <p>Passend sind Tabellen als .pol, .csv oder .txt mit Wind in Knoten in der ersten Zeile und Winkeln in der ersten Spalte. Die Werte gelten meist für ideale Bedingungen, beladen ist eine Fahrtenyacht oft langsamer.</p>
+  <button id="infoClose" type="button">Schließen</button>
+</dialog>
 <main id="map" aria-label="Karte"></main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -228,6 +251,57 @@ const parseGpx = text => {
   return ok;
 };
 
+/* ---------- Polar ----------
+   Ergebnis: {name, tws: [kn], twa: [Grad], v: [je Winkel eine Zeile, kn]} */
+const parsePolar = (text, name) => {
+  const bad = t => { throw new Error(t); };
+  let lines = text.replace(/^\uFEFF/, '').split(/\r\n?|\n/).map(l => l.trim()).filter(l => l && !/^[#!]/.test(l));
+  // Titelzeilen vor der Tabelle überspringen
+  lines = lines.slice(Math.max(0, lines.findIndex(l => l.split(/[\s;,]+/).filter(x => x && !Number.isNaN(Number(x))).length > 1)));
+  if (lines.length < 3) bad('Das ist keine lesbare Polar.');
+  const sep = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : lines[0].includes(',') ? ',' : /\s+/;
+  const cells = lines.map(l => {
+    const c = l.split(sep === '\t' && !l.includes('\t') ? /\s+/ : sep).map(x => x.trim());
+    while (c.length && c[c.length - 1] === '') c.pop();
+    return c;
+  });
+  const val = x => { const n = Number(sep === ',' ? x : x.replace(',', '.')); return x === '' || !Number.isFinite(n) ? NaN : n; };
+  let head = cells[0], body = cells.slice(1);
+  // Expedition-Format: je Zeile Windstärke, dann Paare aus Winkel und Fahrt
+  const nums = cells.map(c => c.map(val)), odd = c => c.length % 2 === 1 && c.length > 4;
+  if (nums.every(c => odd(c) && !c.some(Number.isNaN) && c[c.length - 2] > 90 && c.every((x, i) => i % 2 === 0 || i < 3 || x >= c[i - 2]))) {
+    const at = [...new Set(nums.flatMap(c => c.filter((_, i) => i % 2)))].sort((a, b) => a - b);
+    head = ['', ...nums.map(c => String(c[0]))];
+    body = at.map(a => [String(a), ...nums.map(c => { const i = c.findIndex((x, k) => k % 2 && x === a); return i < 0 ? '' : String(c[i + 1]); })]);
+  }
+  if (head.length === body[0].length) head = head.slice(1);  // Ecke „TWA/TWS“
+  else if (head.length + 1 !== body[0].length) bad('Die Tabelle hat ein unbekanntes Format.');
+  head = head.map(val);
+  let side = body.map(c => val(c[0])), v = body.map(c => head.map((_, i) => c[i + 1] === undefined || c[i + 1] === '' ? null : val(c[i + 1])));
+  if ([...head, ...side, ...v.flat()].some(Number.isNaN)) bad('Die Tabelle enthält Text statt Zahlen.');
+  if (Math.max(...head) > 90 && Math.max(...side) <= 90) { v = head.map((_, i) => v.map(row => row[i])); [head, side] = [side, head]; }
+  if (Math.max(...side) <= 90 || Math.max(...side) > 180 || Math.min(...side) < 0 || Math.min(...head) < 0 || Math.max(...head) > 100)
+    bad('Windwinkel und Windstärken sind nicht erkennbar.');
+  // Zeilen mit nur einem Wert (optimale Winkel im ORC-Export): Nullen bedeuten dort „keine Angabe“
+  v = v.map((row, i) => head.length > 2 && side[i] > 0 && row.filter(x => x > 0).length === 1 ? row.map(x => x || null) : row);
+  const cols = head.map((w, k) => ({w, k})).sort((a, b) => a.w - b.w).filter((c, i, a) => !i || c.w !== a[i - 1].w);
+  const twa = [...new Set(side)].sort((a, b) => a - b);
+  const table = twa.map(a => cols.map(({k}) => { const x = v.filter((_, i) => side[i] === a).map(row => row[k]).filter(y => y !== null); return x.length ? Math.max(...x) : null; }));
+  cols.forEach((_, k) => {                                 // Lücken zwischen den Winkeln füllen
+    const known = twa.map((_, i) => i).filter(i => table[i][k] !== null);
+    if (known.length < 2) bad('In der Tabelle fehlen zu viele Werte.');
+    const src = table.map(row => row[k]);
+    twa.forEach((a, i) => {
+      if (src[i] !== null) return;
+      const lo = known.filter(j => j < i).pop(), hi = known.find(j => j > i);
+      table[i][k] = lo === undefined ? src[hi] * a / twa[hi] : hi === undefined ? src[lo] : src[lo] + (src[hi] - src[lo]) * (a - twa[lo]) / (twa[hi] - twa[lo]);
+    });
+  });
+  const top = Math.max(...table.flat());
+  if (cols.length < 2 || twa.length < 3 || table.flat().some(x => x < 0) || !(top > 1 && top < 60)) bad('Die Werte passen nicht zu einer Polar.');
+  return {name, tws: cols.map(c => c.w), twa, v: table};
+};
+
 /* ---------- Karte ---------- */
 let state = null;                                          // {routes: [{name, pts}], index}
 let undo = [];                                             // Punktlisten vor jedem Löschen
@@ -315,6 +389,25 @@ const open = async f => {
 
 /* ---------- Bedienung ---------- */
 $('file').onchange = async e => { await open(e.target.files[0]); e.target.value = ''; };
+const POLAR = 'windrouting.polar';
+let polar = null;
+const showPolar = err => {
+  $('polar').className = err ? 'bad' : '';
+  const has = polar && polar.name + ': Wind bis ' + num(polar.tws[polar.tws.length - 1]).replace(',0', '') + ' kn, Fahrt bis ' + num(Math.max(...polar.v.flat())) + ' kn';
+  $('polar').textContent = err ? err + (polar ? ' Es gilt weiter ' + polar.name + '.' : '') : has || 'Noch keine Polar geladen.';
+};
+$('polarFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    polar = parsePolar(decode(await f.arrayBuffer()), f.name.replace(/\.[^.]+$/, ''));
+    try { localStorage.setItem(POLAR, JSON.stringify(polar)); } catch {}
+    showPolar();
+  } catch (err) { showPolar(err.message); }
+};
+$('polarInfo').onclick = () => $('info2').showModal();
+$('infoClose').onclick = () => $('info2').close();
+$('info2').onclick = e => { if (e.target === $('info2')) $('info2').close(); };
 $('pick').onchange = e => { state.index = +e.target.value; undo = []; draw(true); save(); };
 $('swap').onclick = () => { [current().pts, ...undo].forEach(a => a.reverse()); draw(false); save(); };
 $('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
@@ -325,6 +418,10 @@ addEventListener('dragover', e => { e.preventDefault(); document.body.classList.
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); open(e.dataTransfer.files[0]); });
 
+try {
+  const s = JSON.parse(localStorage.getItem(POLAR));
+  if (s?.v?.length) { polar = s; showPolar(); }
+} catch {}
 try {
   const s = JSON.parse(localStorage.getItem(KEY));
   if (s?.routes?.[s.index]?.pts?.length > 1) { state = s; draw(true); }
