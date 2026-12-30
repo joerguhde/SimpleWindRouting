@@ -29,6 +29,7 @@ label.check input{width:22px;height:22px;accent-color:var(--route)}
 #msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--land)}
 #msg.bad{background:#ffdcd6}
 .big{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.head{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.head h2{margin:0}
 ol{list-style:none;margin:8px 0 0;padding:0}
 li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-top:1px solid var(--line)}
 li button{border:0;border-radius:0;background:none}
@@ -64,7 +65,7 @@ button:disabled{opacity:.3;cursor:default}
       <button id="fit" type="button">Ganze Route</button>
       <button id="clear" type="button">Route schließen</button>
     </div>
-    <h2>Wegpunkte</h2>
+    <div class="head"><h2>Wegpunkte</h2><button id="undo" type="button">Rückgängig</button></div>
     <ol id="list"></ol>
   </section>
 
@@ -146,6 +147,7 @@ const parseGpx = text => {
 
 /* ---------- Karte ---------- */
 let state = null;                                          // {routes: [{name, pts}], index}
+let undo = [];                                             // Punktlisten vor jedem Löschen
 let map = null, layer = null, seamarks = null;
 const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
 if (window.L) {
@@ -185,6 +187,7 @@ const draw = refit => {
   $('dist').textContent = num(sum) + ' sm';
   $('ends').textContent = p.length + ' Punkte. Luftlinie vom Start zum Ziel: ' + num(distNm(p[0], p[end])) + ' sm, Kurs ' + deg3(bearing(p[0], p[end])) + ' rechtweisend.';
 
+  $('undo').disabled = !undo.length;
   // Sehr lange Tracks: in der Liste nur die ersten 500 Punkte und das Ziel
   const el = (t, cls, text) => { const n = document.createElement(t); n.className = cls; n.textContent = text; return n; };
   $('list').replaceChildren(...p.flatMap((q, i) => {
@@ -198,7 +201,7 @@ const draw = refit => {
     go.onclick = () => map?.setView([q.lat, q.lon], Math.max(map.getZoom(), 13));
     del.disabled = p.length <= 2;
     del.setAttribute('aria-label', 'Punkt ' + (i + 1) + ' löschen');
-    del.onclick = () => { r.pts = p.filter((_, k) => k !== i); draw(false); save(); };
+    del.onclick = () => { undo.push(p); r.pts = p.filter((_, k) => k !== i); draw(false); save(); };
     li.append(go, del);
     return [li];
   }));
@@ -217,7 +220,7 @@ const draw = refit => {
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
 const load = (text, label) => {
   try {
-    state = {routes: parseGpx(text), index: 0};
+    state = {routes: parseGpx(text), index: 0}; undo = [];
     say(label); draw(true); save();
   } catch (e) { say(e.message, true); }
 };
@@ -229,10 +232,11 @@ const open = async f => {
 
 /* ---------- Bedienung ---------- */
 $('file').onchange = async e => { await open(e.target.files[0]); e.target.value = ''; };
-$('pick').onchange = e => { state.index = +e.target.value; draw(true); save(); };
-$('swap').onclick = () => { current().pts.reverse(); draw(false); save(); };
+$('pick').onchange = e => { state.index = +e.target.value; undo = []; draw(true); save(); };
+$('swap').onclick = () => { [current().pts, ...undo].forEach(a => a.reverse()); draw(false); save(); };
+$('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
 $('fit').onclick = fit;
-$('clear').onclick = () => { state = null; say(''); draw(); save(); };
+$('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
