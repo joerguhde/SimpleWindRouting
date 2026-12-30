@@ -27,6 +27,7 @@ select{width:100%}
 label.check{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
 label.check input{width:22px;height:22px;accent-color:var(--route)}
 #msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--land)}
+#land{margin-top:8px;font-weight:600}#land.bad{color:#c21807}#land.ok{color:#14672f}
 #msg.bad{background:#ffdcd6}
 .big{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .head{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.head h2{margin:0}
@@ -60,6 +61,9 @@ button:disabled{opacity:.3;cursor:default}
     <h2 id="name"></h2>
     <div class="big" id="dist"></div>
     <p id="ends"></p>
+    <label for="margin">Abstand zum Land</label>
+    <select id="margin" autocomplete="off"><option value="0">nur Land selbst</option><option value="0.1">0,1 sm</option><option value="0.3" selected>0,3 sm</option><option value="0.5">0,5 sm</option><option value="1">1 sm</option><option value="2">2 sm</option></select>
+    <p id="land" role="status"></p>
     <div class="row">
       <button id="swap" type="button">Start/Ziel tauschen</button>
       <button id="fit" type="button">Ganze Route</button>
@@ -70,7 +74,7 @@ button:disabled{opacity:.3;cursor:default}
   </section>
 
   <label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label>
-  <p class="note">Schritt 1: Import und Karte. Noch keine Prüfung auf Land, Tiefe oder Wind. Nur zur Planung, nicht zum Navigieren.</p>
+  <p class="note">Landprüfung für Kanaren, Griechenland, Kroatien und Italien. Noch keine Prüfung auf Tiefe oder Wind. Nur zur Planung, nicht zum Navigieren.</p>
 </aside>
 <main id="map" aria-label="Karte"></main>
 
@@ -102,6 +106,88 @@ const coord = p => {
       ((t % 60000) / 1000).toFixed(3).padStart(6, '0').replace('.', ',') + "' " + (v < 0 ? neg : pos);
   };
   return f(p.lat, 2, 'N', 'S') + '  ' + f(p.lon, 3, 'E', 'W');
+};
+
+/* ---------- Land ----------
+   Kacheln land/<lon>_<lat>.json (1 Grad): Ringe, delta-kodiert in 1e-5 Grad ab Kachelecke.
+   Gerechnet wird in Mercator-Grad, damit die geprüfte Linie genau der gezeichneten entspricht. */
+const my = lat => Math.log(Math.tan(Math.PI / 4 + rad(lat) / 2)) * 180 / Math.PI;
+const latOf = y => (2 * Math.atan(Math.exp(rad(y))) - Math.PI / 2) * 180 / Math.PI;
+const AREAS = [[-19, 27, -13, 30], [5, 34, 31, 47]];
+const covered = (x, y) => AREAS.some(a => x >= a[0] && x < a[2] && y >= a[1] && y < a[3]);
+const CELL = .05, tiles = new Map();
+const tile = (x, y) => {
+  const key = x + '_' + y;
+  if (!tiles.has(key)) {
+    const job = fetch('land/' + key + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(rings => {
+      const edges = [], grid = new Map();
+      for (const g of rings) {
+        const pts = []; let u = 0, v = 0;
+        for (let i = 0; i < g.length; i += 2) { u += g[i]; v += g[i + 1]; pts.push([x + u / 1e5, my(y + v / 1e5)]); }
+        pts.forEach((a, i) => {
+          const b = pts[(i + 1) % pts.length], e = [a[0], a[1], b[0], b[1]];
+          edges.push(e);
+          for (let cx = Math.floor(Math.min(a[0], b[0]) / CELL); cx <= Math.floor(Math.max(a[0], b[0]) / CELL); cx++)
+            for (let cy = Math.floor(Math.min(a[1], b[1]) / CELL); cy <= Math.floor(Math.max(a[1], b[1]) / CELL); cy++) {
+              const k = cx + ',' + cy; grid.has(k) ? grid.get(k).push(e) : grid.set(k, [e]);
+            }
+        });
+      }
+      return {edges, grid};
+    });
+    job.catch(() => tiles.delete(key));                    // beim nächsten Mal neu versuchen
+    tiles.set(key, job);
+  }
+  return tiles.get(key);
+};
+const ptSeg = (px, py, a, b, c, d) => {
+  const ux = c - a, uy = d - b, l = ux * ux + uy * uy;
+  const t = l ? Math.max(0, Math.min(1, ((px - a) * ux + (py - b) * uy) / l)) : 0;
+  return Math.hypot(px - a - t * ux, py - b - t * uy);
+};
+const segSeg = (a, b, c, d, [e, f, g, h]) => {
+  const o = (x1, y1, x2, y2, x3, y3) => (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+  if (o(a, b, c, d, e, f) * o(a, b, c, d, g, h) < 0 && o(e, f, g, h, a, b) * o(e, f, g, h, c, d) < 0) return 0;
+  return Math.min(ptSeg(a, b, e, f, g, h), ptSeg(c, d, e, f, g, h), ptSeg(e, f, a, b, c, d), ptSeg(g, h, a, b, c, d));
+};
+const inside = (px, py, edges) => {
+  let odd = false;
+  for (const [a, b, c, d] of edges) if ((b > py) !== (d > py) && px < a + (py - b) / (d - b) * (c - a)) odd = !odd;
+  return odd;
+};
+/* Teilt die Route in Stücke bis 0,25 sm. Ergebnis je Stück: 'ok', 'near', 'land' oder 'unknown' */
+const checkLand = async (pts, margin) => {
+  const pieces = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], ya = my(a.lat), yb = my(b.lat), n = Math.max(1, Math.ceil(distNm(a, b) / .25));
+    for (let k = 0; k < n; k++) {
+      const q = [a.lon + (b.lon - a.lon) * k / n, ya + (yb - ya) * k / n, a.lon + (b.lon - a.lon) * (k + 1) / n, ya + (yb - ya) * (k + 1) / n];
+      const lat = latOf((q[1] + q[3]) / 2), pad = margin / 60 / Math.cos(rad(lat));  // sm in Mercator-Grad
+      const box = [Math.min(q[0], q[2]) - pad, Math.min(q[1], q[3]) - pad, Math.max(q[0], q[2]) + pad, Math.max(q[1], q[3]) + pad];
+      const need = [];
+      for (let x = Math.floor(box[0]); x <= Math.floor(box[2]); x++)
+        for (let y = Math.floor(latOf(box[1])); y <= Math.floor(latOf(box[3])); y++) if (covered(x, y)) need.push([x, y]);
+      const home = [Math.floor((q[0] + q[2]) / 2), Math.floor(lat)];
+      pieces.push({q, box, pad, need, home, known: covered(...home), a: {lat: latOf(q[1]), lon: q[0]}, b: {lat: latOf(q[3]), lon: q[2]}});
+    }
+  }
+  const all = new Map(pieces.flatMap(p => p.known ? [...p.need, p.home] : []).map(t => [t.join('_'), t]));
+  const data = new Map(await Promise.all([...all].map(async ([k, t]) => [k, await tile(...t)])));
+  return pieces.map(p => {
+    let kind = 'unknown';
+    if (p.known) {
+      let best = Infinity;
+      for (const t of p.need) {
+        const {grid} = data.get(t.join('_'));
+        for (let cx = Math.floor(p.box[0] / CELL); cx <= Math.floor(p.box[2] / CELL); cx++)
+          for (let cy = Math.floor(p.box[1] / CELL); cy <= Math.floor(p.box[3] / CELL); cy++)
+            for (const e of grid.get(cx + ',' + cy) || []) best = Math.min(best, segSeg(...p.q, e));
+      }
+      const mid = [(p.q[0] + p.q[2]) / 2, (p.q[1] + p.q[3]) / 2];
+      kind = best === 0 || inside(...mid, data.get(p.home.join('_')).edges) ? 'land' : best < p.pad ? 'near' : 'ok';
+    }
+    return {kind, a: p.a, b: p.b, d: distNm(p.a, p.b)};
+  });
 };
 
 /* ---------- GPX lesen ---------- */
@@ -147,6 +233,7 @@ const parseGpx = text => {
 
 /* ---------- Karte ---------- */
 let state = null;                                          // {routes: [{name, pts}], index}
+let run = 0;                                               // laufende Landprüfung
 let undo = [];                                             // Punktlisten vor jedem Löschen
 let map = null, layer = null, seamarks = null;
 const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
@@ -176,7 +263,7 @@ const draw = refit => {
   const r = current();
   $('info').hidden = !r;
   layer?.clearLayers();
-  if (!r) { $('list').replaceChildren(); return; }
+  if (!r) { run++; $('list').replaceChildren(); return; }
   const aside = document.querySelector('aside'), top = aside.scrollTop;
   const p = r.pts, end = p.length - 1;
   let sum = 0;
@@ -216,7 +303,33 @@ const draw = refit => {
     tag(p[0], 'Start'); tag(p[end], 'Ziel');
     if (refit) fit();
   }
+  showLand(p);
 };
+const showLand = async pts => {
+  const me = ++run, out = $('land'), margin = +$('margin').value;   // sm
+  const say = (t, c) => { out.textContent = t; out.className = c; };
+  say('Prüfe Land …', '');
+  let res;
+  try { res = await checkLand(pts, margin); }
+  catch { if (me === run) say('Landdaten konnten nicht geladen werden. Die Route ist nicht geprüft.', 'bad'); return; }
+  if (me !== run) return;
+  const sum = k => res.reduce((t, p) => t + (p.kind === k ? p.d : 0), 0);
+  const has = k => res.some(p => p.kind === k), len = k => sum(k) < .1 ? 'unter 0,1 sm' : num(sum(k)) + ' sm';
+  const parts = [];
+  if (has('land')) parts.push('Über Land: ' + len('land') + '.');
+  if (has('near')) parts.push('Zu nah am Land: ' + len('near') + '.');
+  if (has('unknown')) parts.push('Ohne Landdaten, nicht geprüft: ' + len('unknown') + '.');
+  parts.length ? say(parts.join(' '), 'bad') : say(margin ? 'Überall genug Abstand zum Land.' : 'Die Route berührt kein Land.', 'ok');
+  if (!map) return;
+  let line = null;                                         // zusammenhängende Stücke rot zeichnen
+  for (const p of res) {
+    if (p.kind !== 'land' && p.kind !== 'near') { line = null; continue; }
+    if (line) line.push([p.b.lat, p.b.lon]);
+    else { line = [[p.a.lat, p.a.lon], [p.b.lat, p.b.lon]]; red.push(line); }
+  }
+  red.splice(0).forEach(l => L.polyline(l, {color: '#ff2a00', weight: 7, className: 'red', interactive: false}).addTo(layer));
+};
+const red = [];
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
 const load = (text, label) => {
   try {
@@ -235,6 +348,7 @@ $('file').onchange = async e => { await open(e.target.files[0]); e.target.value 
 $('pick').onchange = e => { state.index = +e.target.value; undo = []; draw(true); save(); };
 $('swap').onclick = () => { [current().pts, ...undo].forEach(a => a.reverse()); draw(false); save(); };
 $('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
+$('margin').onchange = () => draw(false);
 $('fit').onclick = fit;
 $('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
