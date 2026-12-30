@@ -53,6 +53,7 @@ button:disabled{opacity:.3;cursor:default}
 .barbs{pointer-events:none}
 .tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
 .tag:before{display:none}
+.num{background:#fff;border:2px solid var(--route);border-radius:11px;color:var(--ink);font:700 12px/18px -apple-system,system-ui,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
 .drop #map{outline:6px solid var(--route);outline-offset:-6px}
 .light{background:var(--paper);color:var(--ink);border:1px solid var(--ink)}
 .boat #polarInfo{flex:0 0 44px;border-radius:50%;padding:0;font:italic 700 19px/1 Georgia,serif}
@@ -174,7 +175,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <h2 id="guideT" tabindex="-1" autofocus>So geht es</h2>
   <p>Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für dein Segelboot. Orange heißt: Das fehlt noch oder ist als Nächstes dran.</p>
   <ol>
-    <li><b>GPX öffnen:</b> Lade eine Route mit Start und Ziel, zum Beispiel aus Orca exportiert. Weniger Wegpunkte sind besser, denn die App fährt jeden an. Überflüssige löschst du in der Liste mit ×. Zwischen zwei Punkten müssen mindestens 3 sm liegen.</li>
+    <li><b>GPX öffnen:</b> Lade eine Route mit Start und Ziel, zum Beispiel aus Orca exportiert. Weniger Wegpunkte sind besser, denn die App fährt jeden an. Die Nummern auf der Karte entsprechen der Liste, dort löschst du Überflüssige mit ×. Liegen Punkte dicht, zoome hinein, um alle Nummern zu sehen. Zwischen zwei Punkten müssen mindestens 3 sm liegen.</li>
     <li><b>Polar öffnen:</b> Die Polar sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben.</li>
     <li><b>Boot einstellen:</b> Trage die Wasserlinienlänge ein. Alle anderen Werte sind vorbelegt, das i erklärt sie.</li>
     <li><b>Routing starten:</b> Wähle die Abfahrt und starte. Fehlt aktueller Wind, erscheint „Wind laden“.</li>
@@ -370,6 +371,19 @@ const tag = (p, text) => {
   L.circleMarker([p.lat, p.lon], {radius: 9, color: '#fff', weight: 3, fillColor: '#b0127b', fillOpacity: 1})
     .bindTooltip(el, {permanent: true, direction: 'top', offset: [0, -10], className: 'tag'}).addTo(layer);
 };
+/* Nummern, die eine andere verdecken würden, bleiben bis zum Hineinzoomen ein Punkt */
+const thin = () => {
+  const r = current(), used = [];
+  if (!r) return;
+  const at = q => map.latLngToLayerPoint([q.lat, q.lon]), hit = c => used.some(u => Math.abs(u.x - c.x) < 24 && Math.abs(u.y - c.y) < 22);
+  used.push(at(r.pts[0]), at(r.pts[r.pts.length - 1]));
+  layer.eachLayer(m => {
+    if (!(m instanceof L.Marker)) return;
+    const c = map.latLngToLayerPoint(m.getLatLng()), hide = hit(c);
+    m.getElement().hidden = hide; if (!hide) used.push(c);
+  });
+};
+map?.on('zoomend', thin);
 const draw = refit => {
   const r = current();
   $('info').hidden = $('routing').hidden = !r;
@@ -412,7 +426,11 @@ const draw = refit => {
     L.polyline(ll, {color: '#b0127b', weight: 4}).addTo(layer);
     if (p.length <= 300) p.slice(1, -1).forEach(q =>
       L.circleMarker([q.lat, q.lon], {radius: 5, color: '#b0127b', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(layer));
-    tag(p[0], 'Start'); tag(p[end], 'Ziel');
+    if (p.length <= 300) p.slice(1, -1).forEach((q, i) => {   // Nummern wie in der Liste
+      const text = String(i + 2), w = text.length > 2 ? 32 : 22;
+      L.marker([q.lat, q.lon], {interactive: false, keyboard: false, icon: L.divIcon({className: 'num', html: text, iconSize: [w, 22]})}).addTo(layer);
+    });
+    tag(p[0], '1 Start'); tag(p[end], p.length + ' Ziel'); thin();
     if (refit) fit();
   }
 };
