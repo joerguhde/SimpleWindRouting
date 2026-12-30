@@ -325,11 +325,11 @@ const Routing = (() => {
 
   /* ---------- Wind von Open-Meteo ---------- */
   const MODELS = [
-    {id: 'icon_eu', name: 'ICON-EU', color: '#1553c4'},
-    {id: 'ecmwf_ifs', name: 'ECMWF', color: '#0b7a3b'},
-    {id: 'meteofrance_arpege_europe', name: 'ARPEGE', color: '#d45500'},
-    {id: 'italia_meteo_arpae_icon_2i', name: 'ICON-2I', color: '#111111'},
-    {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f'}
+    {id: 'icon_eu', name: 'ICON-EU', color: '#1553c4', from: 'Deutscher Wetterdienst', km: 6.5, meta: 'dwd_icon_eu_native'},
+    {id: 'ecmwf_ifs', name: 'ECMWF', color: '#0b7a3b', from: 'ECMWF (IFS)', km: 9, meta: 'ecmwf_ifs'},
+    {id: 'meteofrance_arpege_europe', name: 'ARPEGE', color: '#d45500', from: 'Météo-France', km: 11, meta: 'meteofrance_arpege_europe'},
+    {id: 'italia_meteo_arpae_icon_2i', name: 'ICON-2I', color: '#111111', from: 'ItaliaMeteo, ARPAE', km: 2, meta: 'italia_meteo_arpae_icon_2i'},
+    {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f', from: 'Météo-France', km: 2.5, meta: 'meteofrance_arome_france0025'}
   ];
   const loadWind = async (box, ask) => {
     const w = box[2] - box[0], h = box[3] - box[1];
@@ -343,7 +343,9 @@ const Routing = (() => {
         '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&models=' + MODELS.map(m => m.id) + '&wind_speed_unit=kn&timeformat=unixtime&forecast_days=7&cell_selection=sea')
         .then(r => Array.isArray(r) ? r : [r]));
     }
-    const rows = (await Promise.all(jobs)).flat();
+    // Angaben zum letzten Modelllauf; ohne sie geht es auch
+    const metas = Promise.all(MODELS.map(m => ask('https://api.open-meteo.com/data/' + m.meta + '/static/meta.json').catch(() => null)));
+    const rows = (await Promise.all(jobs)).flat(), info = await metas;
     if (rows.length !== at.length) throw new Error('Open-Meteo hat unvollständige Daten geliefert.');
     const time = rows[0].hourly.time, models = {};
     for (const {id} of MODELS) {
@@ -361,6 +363,8 @@ const Routing = (() => {
         gusts.forEach((c, k) => { let next = null; for (let t = nt - 1; t >= 0; t--) { if (c[t] != null) next = c[t]; g[t * at.length + k] = Math.max(next ?? 0, cols[k][0][t]); } });
       }
       models[id] = {lon0: box[0], lat0: box[1], step, nx, ny, t0: time[0], nt, u, v, g};
+      const x = info[MODELS.findIndex(m => m.id === id)];
+      if (x) Object.assign(models[id], {run: x.last_run_initialisation_time, ready: x.last_run_availability_time, every: x.update_interval_seconds});
     }
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
     return {version: 2, box, fetched: Date.now(), models};

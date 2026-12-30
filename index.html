@@ -68,6 +68,12 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
 #results svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #results [aria-pressed=true] .off{display:none}
 #results .hid>:not(button){opacity:.4}
+#results details{grid-column:2/5;font-size:14px;color:var(--soft)}
+#results summary{min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--ink)}
+#results summary::after{content:'▾';margin-left:6px}#results details[open] summary::after{content:'▴'}
+#results summary::-webkit-details-marker{display:none}
+#results dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 6px}
+#results dd{margin:0;color:var(--ink)}
 #results small{grid-column:2/4;color:var(--soft);font-size:14px}
 .note a{color:inherit}
 [hidden]{display:none!important}
@@ -139,7 +145,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
 <main id="map" aria-label="Karte"></main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=2"></script>
+<script src="routing.js?v=3"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -425,6 +431,16 @@ const eyeButton = (m, li, lines) => {
   b.onclick = () => { hiddenModels.has(m.id) ? hiddenModels.delete(m.id) : hiddenModels.add(m.id); show(); };
   show(); return b;
 };
+const modelInfo = (m, w) => {
+  const box = document.createElement('details'), sum = document.createElement('summary'), dl = document.createElement('dl');
+  sum.textContent = 'Modelldaten';
+  const at = t => t ? when(t * 1000) + ' Uhr' : 'unbekannt';
+  for (const [k, v] of [['Dienst', m.from], ['Auflösung', num(m.km).replace(',0', '') + ' km'], ['Modelllauf', at(w.run)], ['Verfügbar seit', at(w.ready)],
+    ['Neuer Lauf', w.every ? 'alle ' + w.every / 3600 + ' Stunden' : 'unbekannt'], ['Reicht bis', at(w.t0 + (w.nt - 1) * 3600)], ['Abgefragt', 'alle ' + num(w.step * 111.2).replace(',0', '') + ' km']]) {
+    const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; dl.append(a, b);
+  }
+  box.append(sum, dl); return box;
+};
 const sailAll = async (plan, dep, me) => {
   const alive = () => me === job, speed = Routing.makeSpeed(polar), gust = gustMode(), opt = {gust, motor: readMotor()};
   for (const m of Routing.MODELS) {
@@ -449,7 +465,7 @@ const sailAll = async (plan, dep, me) => {
           L.polyline(ll, {color: m.color, weight: 4, className: 'wr', interactive: false})]));
       }
     } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
-    li.append(dot, n, d, x, eye); $('results').append(li);
+    li.append(dot, n, d, x, eye, modelInfo(m, w)); $('results').append(li);
   }
   last = {plan, dep};
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
