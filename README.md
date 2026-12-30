@@ -14,7 +14,7 @@ Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Di
 
 ## Benutzen
 
-1. Route als GPX öffnen, zum Beispiel aus Orca exportiert.
+1. Route als GPX öffnen, zum Beispiel aus Orca exportiert. Überflüssige Wegpunkte löschst du in der Liste. Zum Verschieben hältst du einen Punkt auf der Karte etwa eine halbe Sekunde und ziehst ihn.
 2. Polar des Boots öffnen. Quellen stehen in der App hinter dem „i“.
 3. Wasserlinienlänge eintragen, die übrigen Werte bei Bedarf anpassen.
 4. Abfahrt wählen, Routing starten, Wind laden.
@@ -23,7 +23,7 @@ Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Ho
 
 **Gebiet:** Europas Küsten von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.
 
-**Gezeitenreviere:** Die App kennt nur die Küstenlinie bei Hochwasser. Routen können über Watt führen. Wegpunkte im Fahrwasser helfen.
+**Gezeitenreviere:** Die App kennt nur die Küstenlinie bei Hochwasser. Routen können über Watt führen. Es hilft, Wegpunkte ins Fahrwasser zu ziehen.
 
 ## Wie die App rechnet
 

@@ -44,7 +44,8 @@ li button{border:0;border-radius:0;background:none}
 .del{padding:0;font-size:24px;line-height:1;color:#a3200d}
 button:disabled{opacity:.3;cursor:default}
 .note{font-size:14px;color:var(--soft);margin-top:20px}
-#map{background:var(--sea);height:100%}
+#map{background:var(--sea);height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.held{background:var(--todo);border:3px solid #fff;border-radius:26px;box-shadow:0 1px 8px #12222e88;color:var(--ink);font:700 22px/46px -apple-system,system-ui,sans-serif;text-align:center;pointer-events:none}
 #stage{position:relative;height:100%}
 #timebar{position:absolute;z-index:1000;left:12px;right:12px;bottom:calc(26px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;padding:8px 16px 4px;border-radius:12px;background:var(--paper);box-shadow:0 1px 8px #12222e55}
 #timebar .mode{grid-template-columns:repeat(3,1fr);margin:0 0 6px}#timebar .mode label:has(:disabled){opacity:.35}
@@ -175,7 +176,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <h2 id="guideT" tabindex="-1" autofocus>So geht es</h2>
   <p>Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für dein Segelboot. Orange heißt: Das fehlt noch oder ist als Nächstes dran.</p>
   <ol>
-    <li><b>GPX öffnen:</b> Lade eine Route mit Start und Ziel, zum Beispiel aus Orca exportiert. Weniger Wegpunkte sind besser, denn die App fährt jeden an. Die Nummern auf der Karte entsprechen der Liste, dort löschst du Überflüssige mit ×. Liegen Punkte dicht, zoome hinein, um alle Nummern zu sehen. Zwischen zwei Punkten müssen mindestens 3 sm liegen.</li>
+    <li><b>GPX öffnen:</b> Lade eine Route mit Start und Ziel, zum Beispiel aus Orca exportiert. Weniger Wegpunkte sind besser, denn die App fährt jeden an. Die Nummern auf der Karte entsprechen der Liste, dort löschst du Überflüssige mit ×. Liegen Punkte dicht, zoome hinein, um alle Nummern zu sehen. Zum Verschieben hältst du den Finger etwa eine halbe Sekunde auf einen Punkt, bis er orange wird, und ziehst ihn dann. Das Ergebnis wird dabei zurückgesetzt, „Rückgängig“ macht es ungeschehen. Deine GPX-Datei bleibt unverändert. Zwischen zwei Punkten müssen mindestens 3 sm liegen.</li>
     <li><b>Polar öffnen:</b> Die Polar sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben.</li>
     <li><b>Boot einstellen:</b> Trage die Wasserlinienlänge ein. Alle anderen Werte sind vorbelegt, das i erklärt sie.</li>
     <li><b>Routing starten:</b> Wähle die Abfahrt und starte. Fehlt aktueller Wind, erscheint „Wind laden“.</li>
@@ -185,7 +186,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <ul>
     <li>Sie kennt keine Wassertiefen, Felsen, Sperrgebiete und Verkehrstrennungsgebiete. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
     <li>Die Küste ist vereinfacht. Routen halten möglichst 0,3 sm Abstand, an engen Stellen weniger.</li>
-    <li><b>Watt und Gezeiten:</b> Die App kennt nur die Küstenlinie bei Hochwasser. In der Nordsee, im Kanal und am Atlantik kann eine Route über Flächen führen, die bei Ebbe trockenfallen. Lege dort Wegpunkte ins Fahrwasser. Gezeitenstrom ist eingerechnet, in Engstellen aber oft zu schwach. Wasserstände fehlen.</li>
+    <li><b>Watt und Gezeiten:</b> Die App kennt nur die Küstenlinie bei Hochwasser. In der Nordsee, im Kanal und am Atlantik kann eine Route über Flächen führen, die bei Ebbe trockenfallen. Ziehe dort Wegpunkte ins Fahrwasser. Gezeitenstrom ist eingerechnet, in Engstellen aber oft zu schwach. Wasserstände fehlen.</li>
     <li>Sie rechnet für ganz Europas Küsten: von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.</li>
     <li>Kanäle wie der Nord-Ostsee-Kanal oder der Kanal von Korinth und die Höhe von Brücken sind nicht berücksichtigt.</li>
     <li>In sehr engen Durchfahrten wie den Dardanellen zeichnet sie keine Kreuzschläge, sondern rechnet sie pauschal ein. In Schären und Fjorden kann das Rechnen deutlich länger dauern.</li>
@@ -193,7 +194,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   </ul>
   <h2>Wenn etwas nicht klappt</h2>
   <ul>
-    <li><b>Großer Umweg:</b> Die App meidet Durchfahrten, die schmaler als etwa 0,6 sm sind, solange es einen anderen Weg gibt. Setze einen Wegpunkt hinein, wenn du durchfahren willst.</li>
+    <li><b>Großer Umweg:</b> Die App meidet Durchfahrten, die schmaler als etwa 0,6 sm sind, solange es einen anderen Weg gibt. Ziehe einen Wegpunkt hinein, wenn du durchfahren willst.</li>
     <li><b>„Kein Ergebnis“:</b> Die Vorhersage dieses Modells endet vor der Ankunft. Andere Modelle reichen weiter, oder du wählst eine frühere Abfahrt.</li>
     <li><b>„Wegpunkte liegen zu dicht“:</b> Lösche Wegpunkte, bis alle mindestens 3 sm auseinanderliegen.</li>
     <li><b>Polar wird nicht gelesen:</b> Es muss eine Texttabelle sein (.pol, .csv oder .txt), kein PDF oder Excel.</li>
@@ -366,9 +367,10 @@ if (window.L) {
 
 const current = () => state && state.routes[state.index];
 const fit = () => map && layer.getLayers().length && map.fitBounds(layer.getBounds(), {padding: [50, 50], maxZoom: 14});
+let lines = [], dots = [];                                 // gezeichnete Linien und je Wegpunkt seine Marken, zum Verschieben
 const tag = (p, text) => {
   const el = document.createElement('span'); el.textContent = text;
-  L.circleMarker([p.lat, p.lon], {radius: 9, color: '#fff', weight: 3, fillColor: '#b0127b', fillOpacity: 1})
+  return L.circleMarker([p.lat, p.lon], {radius: 9, color: '#fff', weight: 3, fillColor: '#b0127b', fillOpacity: 1})
     .bindTooltip(el, {permanent: true, direction: 'top', offset: [0, -10], className: 'tag'}).addTo(layer);
 };
 /* Nummern, die eine andere verdecken würden, bleiben bis zum Hineinzoomen ein Punkt */
@@ -388,7 +390,7 @@ const draw = refit => {
   const r = current();
   $('info').hidden = $('routing').hidden = !r;
   clearRouting();
-  layer?.clearLayers();
+  layer?.clearLayers(); lines = []; dots = [];
   if (!r) { $('list').replaceChildren(); return; }
   const aside = document.querySelector('aside'), top = aside.scrollTop;
   const p = r.pts, end = p.length - 1;
@@ -422,18 +424,62 @@ const draw = refit => {
 
   if (map) {
     const ll = p.map(q => [q.lat, q.lon]);
-    L.polyline(ll, {color: '#fff', weight: 8, opacity: .85}).addTo(layer);
-    L.polyline(ll, {color: '#b0127b', weight: 4}).addTo(layer);
-    if (p.length <= 300) p.slice(1, -1).forEach(q =>
-      L.circleMarker([q.lat, q.lon], {radius: 5, color: '#b0127b', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(layer));
+    lines = [L.polyline(ll, {color: '#fff', weight: 8, opacity: .85}).addTo(layer), L.polyline(ll, {color: '#b0127b', weight: 4}).addTo(layer)];
+    if (p.length <= 300) p.slice(1, -1).forEach((q, i) => {
+      dots[i + 1] = [L.circleMarker([q.lat, q.lon], {radius: 5, color: '#b0127b', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(layer)];
+    });
     if (p.length <= 300) p.slice(1, -1).forEach((q, i) => {   // Nummern wie in der Liste
       const text = String(i + 2), w = text.length > 2 ? 32 : 22;
-      L.marker([q.lat, q.lon], {interactive: false, keyboard: false, icon: L.divIcon({className: 'num', html: text, iconSize: [w, 22]})}).addTo(layer);
+      dots[i + 1].push(L.marker([q.lat, q.lon], {interactive: false, keyboard: false, icon: L.divIcon({className: 'num', html: text, iconSize: [w, 22]})}).addTo(layer));
     });
-    tag(p[0], '1 Start'); tag(p[end], p.length + ' Ziel'); thin();
+    dots[0] = [tag(p[0], '1 Start')]; dots[end] = [tag(p[end], p.length + ' Ziel')]; thin();
     if (refit) fit();
   }
 };
+/* ---------- Wegpunkte verschieben ----------
+   Finger oder Maus HOLD ms ruhig auf einem Punkt halten, dann ziehen. Eine zweite Berührung bricht ab */
+const HOLD = 500;
+if (map) {
+  const box = map.getContainer(); let grab = null;         // {i, id, x, y, dx, dy, timer, on, badge, to}
+  const place = (i, ll) => { dots[i].forEach(m => m.setLatLng(ll)); lines.forEach(l => { const a = l.getLatLngs().slice(); a[i] = L.latLng(ll); l.setLatLngs(a); }); };
+  const finish = drop => {
+    const g = grab; if (!g) return;
+    grab = null; clearTimeout(g.timer);
+    if (!g.on) return;
+    g.badge.remove(); map.dragging.enable(); map.touchZoom.enable();
+    const r = current();
+    if (!drop || !g.to) { place(g.i, [r.pts[g.i].lat, r.pts[g.i].lon]); dots[g.i][0].setStyle(g.style); return; }
+    undo.push(r.pts); r.pts = r.pts.map((p, i) => i === g.i ? {...p, lat: g.to.lat, lon: g.to.lng} : p);
+    draw(false); save();
+  };
+  const above = y => L.divIcon({className: 'held', html: String(grab.i + 1), iconSize: [52, 52], iconAnchor: [26, y < 110 ? -36 : 88]});
+  box.addEventListener('pointerdown', e => {
+    if (grab) return finish(false);
+    if (!e.isPrimary || e.button || !current() || !dots.length || e.target.closest('.leaflet-control')) return;
+    const b = box.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    let i = -1, best = 26, at = null;                      // der nächste Punkt, höchstens 26 Pixel entfernt
+    dots.forEach((d, k) => { const c = map.latLngToContainerPoint(d[0].getLatLng()), w = Math.hypot(c.x - x, c.y - y); if (w < best) { best = w; i = k; at = c; } });
+    if (i < 0) return;
+    grab = {i, id: e.pointerId, x: e.clientX, y: e.clientY, dx: at.x - e.clientX, dy: at.y - e.clientY, on: false, to: null};
+    grab.timer = setTimeout(() => {
+      grab.on = true; map.dragging.disable(); map.touchZoom.disable();
+      const m = dots[i][0]; grab.style = {radius: m.options.radius, fillColor: m.options.fillColor, weight: m.options.weight};
+      m.setStyle({radius: 13, fillColor: '#ff9d2e', weight: 3}); m.bringToFront();
+      grab.badge = L.marker(m.getLatLng(), {interactive: false, keyboard: false, zIndexOffset: 1000, icon: above(at.y)}).addTo(map);
+    }, HOLD);
+  }, true);
+  box.addEventListener('pointermove', e => {
+    if (!grab || e.pointerId !== grab.id) return;
+    const far = Math.hypot(e.clientX - grab.x, e.clientY - grab.y);
+    if (!grab.on) { if (far > 10) finish(false); return; }
+    if (!grab.to && far < 4) return;
+    grab.to = map.containerPointToLatLng([e.clientX + grab.dx, e.clientY + grab.dy]);
+    place(grab.i, grab.to); grab.badge.setLatLng(grab.to);
+  }, true);
+  addEventListener('pointerup', e => { if (e.pointerId === grab?.id) finish(true); });
+  addEventListener('pointercancel', e => { if (e.pointerId === grab?.id) finish(false); });
+  map.on('zoomstart', () => finish(false));
+}
 /* ---------- Windrouting ---------- */
 const MIN_LEG = 3;                                         // sm; dichter liegende Punkte lohnen kein Windrouting
 const HOUR = 3600e3;
