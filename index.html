@@ -743,16 +743,22 @@ const modelInfo = (m, w) => {
   }
   box.append(sum, dl); return box;
 };
+/* Gerechnete Routen, damit Zurückschalten nicht neu rechnet. Der Schlüssel enthält alles, wovon das Ergebnis abhängt */
+const memo = new Map();
 const sailAll = async (plan, dep, me) => {
+  last = {plan, dep};
   const alive = () => me === job, boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), night: boat.night, more: boat.more, sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
-  const todo = Routing.MODELS.filter(m => wind.models[m.id]);
+  const todo = Routing.MODELS.filter(m => wind.models[m.id]), same = JSON.stringify([plan.legs.map(l => [l.a.x, l.a.y, l.b.x, l.b.y]), dep, wind.fetched, polar, boat, opt.motor, gust]);
   for (const m of todo) {
-    const w = wind.models[m.id];
-    rsay('Rechne Modell ' + (todo.indexOf(m) + 1) + ' von ' + todo.length + ': ' + m.name + ' …');
-    await new Promise(r => setTimeout(r, 20));
+    const w = wind.models[m.id], key = m.id + same;
+    if (!memo.has(key)) {
+      rsay('Rechne Modell ' + (todo.indexOf(m) + 1) + ' von ' + todo.length + ': ' + m.name + ' …');
+      await new Promise(r => setTimeout(r, 20));
+    }
     const end = (w.t0 + (w.nt - 1) * 3600) * 1000, early = dep < w.t0 * 1000;
-    const none = gust && !w.g, res = none || early || dep >= end ? null : await Routing.sail(plan, w, speed, dep / 1000, alive, opt);
+    const none = gust && !w.g, res = none || early || dep >= end ? null : memo.get(key) || await Routing.sail(plan, w, speed, dep / 1000, alive, opt);
     if (!alive()) return;
+    if (res) { delete res.first; memo.set(key, res); if (memo.size > 40) memo.delete(memo.keys().next().value); }
     const li = document.createElement('li'), dot = document.createElement('i'), n = document.createElement('button'), d = document.createElement('span'), x = document.createElement('small');
     let eye = '', boat = null;
     n.type = 'button'; n.className = 'pick'; n.style.setProperty('--c', m.color); n.setAttribute('aria-label', 'Wind von ' + m.name + ' auf der Karte zeigen');
@@ -784,7 +790,7 @@ const sailAll = async (plan, dep, me) => {
     } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
     li.append(dot, n, d, x, eye, modelInfo(m, w)); $('results').append(li); found.push({m, w, res, boat, pick: n});
   }
-  last = {plan, dep}; shown = found; shownGust = gust; startTime(dep);
+  shown = found; shownGust = gust; startTime(dep);
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
   if (!wind.marine) notes.push('Wellen und Strömung waren nicht verfügbar und fehlen in der Rechnung.');
   // Nordsee, Kanal, Britische Inseln, Atlantikküste
@@ -849,7 +855,7 @@ const HELP = {
   dep: ['Abfahrt', 'Datum und Uhrzeit, zu der du am Start losfährst. Voreingestellt ist jetzt.',
     'Ab diesem Zeitpunkt nimmt die App Stunde für Stunde Wind, Wellen und Strömung aus der Vorhersage. Eine andere Abfahrt kann deshalb Route und Fahrzeit deutlich ändern. Reicht ein Windmodell nicht bis zur Ankunft, gibt es dafür kein Ergebnis.'],
   mode: ['Mittlerer Wind oder Böen', 'Mittlerer Wind ist der normale Vorhersagewind. Böen sind die vorhergesagten Windspitzen.',
-    'Mit „Böen“ rechnet die App so, als würde der Wind ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert. Für die Fahrzeit ist der mittlere Wind die bessere Wahl.'],
+    'Mit „Böen“ rechnet die App so, als würde der Wind ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert. Für die Fahrzeit ist der mittlere Wind die bessere Wahl. Beide Ergebnisse bleiben gespeichert, bis du die App neu lädst. Umschalten rechnet sie also nicht neu.'],
   marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.']
 };
 document.querySelectorAll('.q').forEach(b => b.onclick = () => {
@@ -872,7 +878,7 @@ $('swap').onclick = () => { [current().pts, ...undo].forEach(a => a.reverse()); 
 $('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
 $('dep').onchange = () => { depEdited = !!$('dep').value; if (!depEdited) setNow(); clearRouting(); };
 setNow();
-// Umschalten zwischen mittlerem Wind und Böen rechnet dieselbe Route neu
+// Umschalten zwischen mittlerem Wind und Böen: dieselbe Route, neu gerechnet oder aus dem Speicher
 document.querySelectorAll('[name=mode]').forEach(e => { e.onchange = () => {
   const l = last; clearRouting();
   if (l) { $('go').disabled = true; sailAll(l.plan, l.dep, job).catch(fail(job)); }
