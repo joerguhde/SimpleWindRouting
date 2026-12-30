@@ -39,7 +39,7 @@ Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Ho
   | HARMONIE (DMI) | 2 km | Biskaya, Kanal, Britische Inseln, Nordsee, Ostsee |
   | MET Nordic | 1 km | Norwegen, nördliche Ostsee |
 
-- **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren.
+- **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren. Knicke werden danach zu Kurven gerundet, wo das keine Zeit kostet. Wenden und Halsen bleiben Knicke.
 - **Fahrt:** Polar mal eingestellte Leistung, in der astronomischen Nacht zusätzlich mal Nachtleistung.
 - **Manöver:** Wende und Halse kosten je 60 Sekunden. Die Route darf um den eingestellten Prozentsatz länger dauern (Standard 3 %), wenn dadurch Manöver wegfallen. Auf der Karte ist eine Wende ein Kegel, eine Halse ein Punkt.
 - **Wellen:** Windsee und Dünung bremsen je nach Höhe, Periode, Richtung und Wasserlinienlänge. Das ist eine Näherung.

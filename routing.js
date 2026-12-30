@@ -397,6 +397,59 @@ const Routing = (() => {
     }
     return null;
   };
+  /* Kurve: Knicke zwischen den Manövern in kleine Stücke teilen und runden. Gerechnet wird immer auf der gebogenen Strecke.
+     Wenden, Halsen und Wegpunkte bleiben, wo sie sind. Gerundet wird nur, wo es keine Zeit kostet und das Land weit genug weg ist */
+  const bend = async (pts, run, sailor, t0, init, ok, scale, alive) => {
+    const fresh = () => { sailor.log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0, track: [], marks: []}; sailor.was = init.was; };
+    fresh(); const plain = run(pts), top = plain + (plain - t0) * .002, marks = sailor.log.marks; sailor.log = null;
+    if (plain === Infinity) return pts;
+    const fits = list => { fresh(); const t = run(list), n = sailor.log.marks.length; sailor.log = null; return t <= top && n <= marks.length; };
+    const long = pts.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0) * scale;
+    let c = null, good = null;
+    // passt die Teilung nicht (an anderen Stellen gemessener Wind kann ein Manöver mehr ergeben), eine andere versuchen
+    for (const part of [1, .7, 1.4, .5, 2]) {
+      const step = Math.max(.5, Math.min(1.5, long / 40)) * part;
+      c = [{...pts[0], fix: true, at: 0}];                     // at: nächster ursprünglicher Knick
+      for (let i = 1; i < pts.length; i++) {
+        const p = pts[i - 1], q = pts[i], m = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.y - p.y) * scale / step));
+        for (let k = 1; k <= m; k++) c.push({x: p.x + (q.x - p.x) * k / m, y: p.y + (q.y - p.y) * k / m, at: k * 2 < m ? i - 1 : i, fix: k === m && (i === pts.length - 1 || marks.some(z => Math.hypot(z.x - q.x, z.y - q.y) < 1e-6))});
+      }
+      if (fits(c)) { good = c.slice(); break; }
+    }
+    if (!good) return pts;
+    for (let r = 0; r < 24; r++) {
+      let t = t0, tack = init.tack, slow = init.slow, moved = false;
+      // zwei Stücke segeln: über den Punkt q nach e. {t, tack, slow} am Ende, turns auf dem Weg
+      const via = (p, q, e) => { const t1 = sailor.go(p.x, p.y, q.x, q.y, t, tack, slow), n = sailor.turns; if (t1 === Infinity) return null; const t2 = sailor.go(q.x, q.y, e.x, e.y, t1, sailor.tack, sailor.slow); return {t: t2, tack: sailor.tack, turns: n + sailor.turns}; };
+      for (let i = 1; i < c.length; i++) {
+        const p = c[i - 1], q = c[i], e = c[i + 1];
+        if (!q.fix) {
+          const n = {x: q.x + ((p.x + e.x) / 2 - q.x) * .7, y: q.y + ((p.y + e.y) / 2 - q.y) * .7};
+          if (Math.hypot(n.x - q.x, n.y - q.y) * scale > .002) {
+            const old = via(p, q, e), now = via(p, n, e);
+            if (old && now && now.t <= old.t + .5 && now.turns <= old.turns && now.tack === old.tack && ok(p, n) && ok(n, e)) { c[i] = {...q, ...n}; moved = true; }
+          }
+        }
+        t = sailor.go(p.x, p.y, c[i].x, c[i].y, t, tack, slow); if (t === Infinity) break;
+        tack = sailor.tack; slow = sailor.slow;
+      }
+      if (!moved) break;
+      if (fits(c)) good = c.slice();
+      else {                                                // Knick für Knick: wo es nicht passt, bleibt er, wie er war
+        const next = c; c = good.slice();
+        for (let k = 0; k < pts.length; k++) {
+          const list = c.map((q, i) => next[i].at === k ? next[i] : q), i0 = list.findIndex(q => q.at === k), i1 = list.findLastIndex(q => q.at === k);
+          if (i0 < 0) continue;
+          if ((!i0 || ok(list[i0 - 1], list[i0])) && (i1 === list.length - 1 || ok(list[i1], list[i1 + 1])) && fits(list)) c = list;
+          else c = c.map(q => q.at === k ? {...q, fix: true} : q);
+        }
+        good = c.slice();
+      }
+      await pause(); if (!alive()) return null;
+    }
+    return good;
+  };
+
   /* Glätten: überflüssige Knicke entfernen und die übrigen verschieben, solange es schneller wird */
   const polish = async (leg, sailor, t0, pts, alive, init) => {
     const {margin, ends} = leg, ok = (p, q) => free(p.x, p.y, q.x, q.y, margin, ends);
@@ -417,6 +470,7 @@ const Routing = (() => {
       }
       drop(); await pause(); if (!alive()) return null;
     }
+    if (leg.path) { pts = await bend(pts, run, sailor, t0, init, ok, nmPer((leg.a.y + leg.b.y) / 2), alive); if (!pts) return null; }
     sailor.log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0, track: [], marks: []}; sailor.was = init.was;
     const t = run(pts), end = {tack: sailor.tack, slow: sailor.slow, was: sailor.was}, log = sailor.log; sailor.log = null;
     return {pts, t, end, log, turns};
