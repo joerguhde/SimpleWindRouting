@@ -196,6 +196,15 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <div class="wind"><span><canvas data-kn="0"></canvas>unter 2,5 kn</span><span><canvas data-kn="5"></canvas>5 kn</span><span><canvas data-kn="10"></canvas>10 kn</span><span><canvas data-kn="15"></canvas>15 kn</span><span><canvas data-kn="25"></canvas>25 kn</span><span><canvas data-kn="50"></canvas>50 kn</span></div>
   <p>Ein halber Strich steht für 5 kn, ein ganzer für 10 kn, ein Dreieck für 50 kn.</p>
   <table class="bft"><caption>Knoten in Beaufort</caption><thead><tr><th scope="col">kn</th><th scope="col">Bft</th><th scope="col">kn</th><th scope="col">Bft</th></tr></thead><tbody><tr><td>unter 1</td><td>0</td><td>28–33</td><td>7</td></tr><tr><td>1–3</td><td>1</td><td>34–40</td><td>8</td></tr><tr><td>4–6</td><td>2</td><td>41–47</td><td>9</td></tr><tr><td>7–10</td><td>3</td><td>48–55</td><td>10</td></tr><tr><td>11–16</td><td>4</td><td>56–63</td><td>11</td></tr><tr><td>17–21</td><td>5</td><td>ab 64</td><td>12</td></tr><tr><td>22–27</td><td>6</td><td></td><td></td></tr></tbody></table>
+  <h2>Kanaren: das Modell AEMET</h2>
+  <p>Auf den Kanaren kommt ein feines Modell mit 2,5 km Raster vom spanischen Wetterdienst AEMET dazu. Es zeigt die Düsen zwischen den Inseln und die Windschatten dahinter. Du musst nichts importieren: „Wind laden“ holt es mit.</p>
+  <ul>
+    <li><b>Reichweite:</b> höchstens zwei Tage, es passt also für Etappen zwischen den Inseln. Kommst du später an, steht dort „Kein Ergebnis“.</li>
+    <li><b>Genauigkeit:</b> AEMET veröffentlicht die Windstärke nur in Farbstufen von gut 5 kn. Die App schätzt die Werte dazwischen. Abweichungen von 1 bis 2 kn sind normal, Spitzen in den Düsen können etwas zu niedrig sein.</li>
+    <li><b>Windrichtung:</b> stammt vom selben Modell, aber nur alle 12 sm ein Wert. Dicht hinter hohen Inseln kann sie falsch sein.</li>
+    <li><b>Aktualität:</b> Alle zwei Stunden wird automatisch nach einem neuen Lauf geschaut. Wann der letzte kam, steht unter „Modelldaten“ bei „Verfügbar seit“.</li>
+    <li><b>AEMET fehlt:</b> Dann war die Datei veraltet oder nicht erreichbar, oder deine Route reicht über das Gebiet der Kanaren hinaus. Die anderen Modelle rechnen trotzdem.</li>
+  </ul>
   <h2>Was die App nicht kann</h2>
   <ul>
     <li>Sie kennt keine Wassertiefen, Felsen, Sperrgebiete und Verkehrstrennungsgebiete. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
@@ -216,7 +225,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>App vom Home-Bildschirm:</b> Dort musst du Route und Polar eventuell noch einmal öffnen, weil sie getrennt vom Browser speichert.</li>
   </ul>
   <h2>Bitte sparsam laden</h2>
-  <p>Die Wetterdaten kommen kostenlos von Open-Meteo. Erlaubt sind 10.000 Abfragen am Tag je Internetanschluss, einmal Laden braucht bis zu 570. Das reicht für rund 17 Ladungen am Tag, und im Bord- oder Hafen-WLAN teilen sich alle dieses Kontingent. Geladener Wind bleibt gespeichert. Nach einer Stunde fragt die App, ob du neu laden willst, oft reicht der alte Stand.</p>
+  <p>Die Wetterdaten kommen kostenlos von Open-Meteo, auf den Kanaren zusätzlich vom spanischen Wetterdienst AEMET. Erlaubt sind 10.000 Abfragen am Tag je Internetanschluss, einmal Laden braucht bis zu 570. Das reicht für rund 17 Ladungen am Tag, und im Bord- oder Hafen-WLAN teilen sich alle dieses Kontingent. Geladener Wind bleibt gespeichert. Nach einer Stunde fragt die App, ob du neu laden willst, oft reicht der alte Stand.</p>
   <button type="button" id="guideClose">Schließen</button>
 </dialog>
 <dialog id="help" aria-labelledby="helpT">
@@ -242,7 +251,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=11"></script>
+<script src="routing.js?v=12"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -738,7 +747,7 @@ const modelInfo = (m, w) => {
   sum.textContent = 'Modelldaten';
   const at = t => t ? when(t * 1000) + ' Uhr' : 'unbekannt';
   for (const [k, v] of [['Dienst', m.from], ['Auflösung', num(m.km).replace(',0', '') + ' km'], ['Modelllauf', at(w.run)], ['Verfügbar seit', at(w.ready)],
-    ['Neuer Lauf', w.every ? 'alle ' + w.every / 3600 + ' Stunden' : 'unbekannt'], ['Reicht bis', at(w.t0 + (w.nt - 1) * 3600)], ['Abgefragt', 'alle ' + num(w.step * 111.2).replace(',0', '') + ' km']]) {
+    ['Neuer Lauf', w.every ? 'alle ' + w.every / 3600 + ' Stunden' : 'unbekannt'], ['Reicht bis', at(w.t0 + (w.nt - 1) * 3600)], ['Abgefragt', 'alle ' + num(w.step * 111.2).replace(',0', '') + ' km'], ...(m.note ? [['Hinweis', m.note]] : [])]) {
     const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; dl.append(a, b);
   }
   box.append(sum, dl); return box;
@@ -792,6 +801,7 @@ const sailAll = async (plan, dep, me) => {
   }
   shown = found; shownGust = gust; startTime(dep);
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
+  if (wind.missing?.length) notes.push(wind.missing.join(', ') + ' war beim Laden nicht verfügbar.');
   if (!wind.marine) notes.push('Wellen und Strömung waren nicht verfügbar und fehlen in der Rechnung.');
   // Nordsee, Kanal, Britische Inseln, Atlantikküste
   if (plan.legs.some(l => l.path.some(p => { const lat = Routing.latOf(p.y); return lat > 45.5 && p.x < 9.1 && !(lat > 57.5 && p.x > 3) || lat > 36 && p.x < -5.6; })))

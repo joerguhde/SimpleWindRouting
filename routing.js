@@ -634,7 +634,7 @@ const Routing = (() => {
   };
 
   /* ---------- Wind von Open-Meteo ----------
-     area: [W, S, O, N] oder Funktion (lon, lat). Ohne area gilt das Modell überall */
+     area: [W, S, O, N] oder Funktion (lon, lat). Ohne area gilt das Modell überall. file: eigene Datei statt Open-Meteo */
   // DMI und MET Norway rechnen auf einem Lambert-Gitter: Mitte lon0/lat0, Ecke unten links, Ausdehnung in km
   const lambert = (lon0, lat0, corner, w, h) => {
     const n = Math.sin(lat0 * RAD), F = Math.cos(lat0 * RAD) * Math.tan(Math.PI / 4 + lat0 * RAD / 2) ** n / n, r = lat => 6371.229 * F / Math.tan(Math.PI / 4 + lat * RAD / 2) ** n;
@@ -648,7 +648,8 @@ const Routing = (() => {
     {id: 'italia_meteo_arpae_icon_2i', name: 'ICON-2I', color: '#111111', from: 'ItaliaMeteo, ARPAE', km: 2, meta: 'italia_meteo_arpae_icon_2i', area: [3, 33.7, 22, 48.9]},
     {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f', from: 'Météo-France', km: 2.5, meta: 'meteofrance_arome_france0025', area: [-12, 37.5, 16, 55.4]},
     {id: 'dmi_harmonie_arome_europe', name: 'HARMONIE', color: '#7b2fbe', from: 'Dänischer Wetterdienst DMI', km: 2, meta: 'dmi_harmonie_arome_europe', area: lambert(-8, 55.5, [-25.422, 39.671], 3810, 3210)},
-    {id: 'metno_nordic', name: 'MET Nordic', color: '#6b5d00', from: 'MET Norway', km: 1, meta: 'metno_nordic_pp', area: lambert(15, 63, [1.9185, 52.3027], 1795, 2320)}
+    {id: 'metno_nordic', name: 'MET Nordic', color: '#6b5d00', from: 'MET Norway', km: 1, meta: 'metno_nordic_pp', area: lambert(15, 63, [1.9185, 52.3027], 1795, 2320)},
+    {id: 'aemet_canarias', name: 'AEMET', color: '#7b2fbe', from: 'Spanischer Wetterdienst AEMET (HARMONIE-AROME)', km: 2.5, area: [-19.6, 26.4, -12, 30.6], file: 'https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/daten/kanaren.json', note: 'Windstärke aus Farbstufen von gut 5 kn zurückgerechnet'}
   ];
   /* Modelle, die den ganzen Ausschnitt abdecken: höchstens fünf, sonst reicht das Abfragelimit nicht */
   const modelsFor = box => {
@@ -709,8 +710,26 @@ const Routing = (() => {
     }
     return m;
   };
+  /* Modell aus eigener Datei (siehe aemet/kanaren.py): Bytes für Wind und Böen in halben Knoten, Richtung gröber in 1/256 Kreis. null, wenn sie veraltet ist */
+  const loadFile = async (box, m, ask) => {
+    const k = await ask(m.file);
+    if (k.v !== 1 || k.t0 + (k.nt - 1) * 3600 < Date.now() / 1000 + 6 * 3600) return null;
+    const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)), kn = bytes(k.wind), gust = bytes(k.gust), dir = bytes(k.dir);
+    if (kn.length !== k.nt * k.nx * k.ny || gust.length !== kn.length || dir.length !== k.nt * k.dnx * k.dny) return null;
+    const i0 = Math.max(0, Math.floor((box[0] - k.lon0) / k.step)), j0 = Math.max(0, Math.floor((box[1] - k.lat0) / k.step)), i1 = Math.min(k.nx - 1, Math.ceil((box[2] - k.lon0) / k.step)), j1 = Math.min(k.ny - 1, Math.ceil((box[3] - k.lat0) / k.step));
+    const nx = i1 - i0 + 1, ny = j1 - j0 + 1, n = nx * ny, u = new Float32Array(n * k.nt), v = new Float32Array(n * k.nt), g = new Float32Array(n * k.nt);
+    for (let t = 0; t < k.nt; t++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const at = (t * k.ny + j0 + j) * k.nx + i0 + i, o = (t * ny + j) * nx + i, x = (i0 + i) * k.step / k.dstep, y = (j0 + j) * k.step / k.dstep;
+      const a = Math.min(x | 0, k.dnx - 2), b = Math.min(y | 0, k.dny - 2), p = x - a, q = y - b; let s = 0, c = 0;
+      for (let e = 0; e < 4; e++) { const d = dir[(t * k.dny + b + (e >> 1)) * k.dnx + a + (e & 1)] * Math.PI / 128, w = (e >> 1 ? q : 1 - q) * (e & 1 ? p : 1 - p); s += w * Math.sin(d); c += w * Math.cos(d); }
+      const l = Math.hypot(s, c) || 1; u[o] = -kn[at] / 2 * s / l; v[o] = -kn[at] / 2 * c / l; g[o] = gust[at] / 2;
+    }
+    return {lon0: k.lon0 + i0 * k.step, lat0: k.lat0 + j0 * k.step, step: k.step, nx, ny, t0: k.t0, nt: k.nt, u, v, g, ready: k.ready, every: 6 * 3600};
+  };
   const loadWind = async (box, ask) => {
-    const list = modelsFor(box);
+    const all = modelsFor(box), list = all.filter(m => !m.file), own = all.filter(m => m.file);
+    // ohne diese Dateien geht es auch: höchstens 45 Sekunden warten
+    const files = Promise.all(own.map(m => Promise.race([loadFile(box, m, ask), new Promise(ok => setTimeout(ok, 45000, null))]).catch(() => null)));
     const marine = loadMarine(box, ask).catch(() => null);  // ohne Wellen und Strömung geht es auch
     // mit Böen zählt jeder Punkt als 1,5 Abfragen, erlaubt sind 600 je Minute
     const {step, nx, ny, at} = gridOf(box, 380, .0625);
@@ -737,8 +756,9 @@ const Routing = (() => {
       const x = info[list.findIndex(m => m.id === id)];
       if (x) Object.assign(models[id], {run: x.last_run_initialisation_time, ready: x.last_run_availability_time, every: x.update_interval_seconds});
     }
+    (await files).forEach((w, i) => { if (w) models[own[i].id] = w; });
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
-    return {version: 3, box, fetched: Date.now(), models, marine: await marine};
+    return {version: 3, box, fetched: Date.now(), models, marine: await marine, missing: own.filter(m => !models[m.id]).map(m => m.name)};
   };
   return {MODELS, modelsFor, plan, sail, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();

@@ -38,6 +38,7 @@ Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Ho
   | ICON-2I | 2 km | rund um Italien, Adria |
   | HARMONIE (DMI) | 2 km | Biskaya, Kanal, Britische Inseln, Nordsee, Ostsee |
   | MET Nordic | 1 km | Norwegen, nördliche Ostsee |
+  | AEMET | 2,5 km | Kanaren, zwei Tage |
 
 - **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren. Knicke werden danach zu Kurven gerundet, wo das keine Zeit kostet. Wenden und Halsen bleiben Knicke.
 - **Fahrt:** Polar mal eingestellte Leistung, in der astronomischen Nacht zusätzlich mal Nachtleistung.
@@ -50,6 +51,34 @@ Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Ho
 ## Bitte sparsam laden
 
 Die Wetterdaten kommen kostenlos von [Open-Meteo](https://open-meteo.com/) und sind nur für nicht kommerzielle Nutzung frei. Erlaubt sind 10.000 Abfragen am Tag. Einmal Laden braucht bis zu 570, das reicht für rund 17 Ladungen je Internetanschluss.
+
+## AEMET-Wind für die Kanaren
+
+Open-Meteo hat für die Kanaren kein feines Modell. Darum bereitet dieses Repository die Daten von [AEMET](https://www.aemet.es/es/eltiempo/prediccion/modelosnumericos/harmonie_arome) (HARMONIE-AROME, 2,5 km) selbst auf.
+
+**So läuft der Import**
+
+1. Eine GitHub Action (`.github/workflows/aemet.yml`) schaut alle zwei Stunden nach, ob AEMET einen neuen Lauf hat. Dafür liest sie nur den Anfang des Pakets.
+2. Bei einem neuen Lauf lädt sie das Paket (rund 9 MB) und startet `aemet/kanaren.py`.
+3. Das Skript liest für jede Stunde drei Dateien: Windstärke (`_32.tif`), Böen (`_228.tif`) und Windrichtung (`direcc_viento_33.geojson`).
+4. Das Ergebnis `kanaren.json` ersetzt die alte Datei im Zweig `daten`. Der Zweig enthält immer nur den letzten Stand.
+5. Die App lädt diese Datei mit „Wind laden“, wenn die Route in das Gebiet 26,4° bis 30,6° N und 19,6° bis 12° W passt.
+
+**So werden aus Farben Werte**
+
+- Windstärke und Böen veröffentlicht AEMET als Bilder in Farbstufen von 10 km/h. Die Farbskala steht in jeder Datei und wird von dort gelesen.
+- Jeder Bildpunkt bekommt erst seine Stufe. Danach wird der Verlauf geglättet, ohne dass ein Wert seine Stufe verlässt.
+- Im Test mit nachgestellten Feldern lag der Fehler im Mittel bei rund 0,5 kn, in 95 % der Fälle unter 1,5 kn. Starkwind wurde im Schnitt 0,8 kn zu niedrig geschätzt.
+- Die Windrichtung liegt im Raster von 0,2° vor und wird dazwischen interpoliert.
+
+**Wenn etwas nicht klappt**
+
+- Ändert AEMET Farben, Raster oder Dateinamen, bricht das Skript mit einer Meldung ab, statt falsche Werte zu liefern. Zu sehen ist das unter „Actions“.
+- Endet die letzte Datei in weniger als sechs Stunden, lässt die App das Modell weg.
+- Von Hand starten: „Actions“, „AEMET-Wind für die Kanaren“, „Run workflow“.
+- GitHub kann Zeitpläne in Repositories abschalten, in denen 60 Tage nichts passiert. Unter „Actions“ lässt sich der Plan wieder einschalten.
+
+In einer eigenen Kopie muss die Adresse der Datei in `routing.js` (Eintrag `aemet_canarias`) auf das eigene Repository zeigen. Quelle der Daten: © AEMET.
 
 ## Eigene Kopie
 

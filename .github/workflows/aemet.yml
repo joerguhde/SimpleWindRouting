@@ -1,0 +1,30 @@
+name: AEMET-Wind für die Kanaren
+# Schaut alle zwei Stunden nach einem neuen Lauf. Das Ergebnis liegt im Zweig "daten", immer nur der letzte Stand
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['aemet/**', '.github/workflows/aemet.yml']
+permissions:
+  contents: write
+concurrency: aemet
+jobs:
+  wind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy scipy rasterio
+      - run: |
+          git fetch -q --depth 1 origin daten && git show FETCH_HEAD:kanaren.json > alt.json || rm -f alt.json
+          mkdir neu && python aemet/kanaren.py neu/kanaren.json alt.json
+      - run: |
+          [ -f neu/kanaren.json ] || exit 0
+          cd neu
+          echo "Winddaten für SimpleWindRouting. Quelle: © AEMET, HARMONIE-AROME, umgerechnet aus den Farbkarten. Wird automatisch erneuert." > README.md
+          git init -q -b daten && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "AEMET-Wind" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" daten
