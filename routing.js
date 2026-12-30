@@ -9,15 +9,18 @@ const Routing = (() => {
   const pause = () => new Promise(r => setTimeout(r));
 
   /* ---------- Land ----------
-     Kacheln land/<lon>_<lat>.json (1 Grad): Ringe, delta-kodiert in 1e-5 Grad ab Kachelecke */
-  const AREAS = [[-19, 27, -13, 30], [5, 34, 31, 47]];
+     Kacheln land/<lon>_<lat>.json (1 Grad): Ringe, delta-kodiert in 1e-5 Grad ab Kachelecke.
+     land/index.json nennt die vorhandenen Kacheln; was dort fehlt, ist offene See */
+  const AREAS = [[-19, 27, 37, 71]];
   const areaOf = pts => AREAS.find(a => pts.every(p => p.lon > a[0] && p.lon < a[2] && p.lat > a[1] && p.lat < a[3]));
+  let index = null;
   const CELL = .02, tiles = new Map(), grid = new Map();
   const cellKey = (cx, cy) => (cx + 50000) * 200000 + cy + 50000;
   const loadTile = (x, y, get) => {
     const key = x + '_' + y;
     if (!tiles.has(key)) {
-      const job = get('land/' + key + '.json').then(rings => {
+      if (!index) { index = get('land/index.json').then(list => new Set(list)); index.catch(() => { index = null; }); }
+      const job = index.then(have => have.has(key) ? get('land/' + key + '.json') : []).then(rings => {
         const edges = [];
         for (const g of rings) {
           const pts = []; let u = 0, v = 0;
@@ -186,7 +189,8 @@ const Routing = (() => {
       for (let i = 0; i < wind.u.length; i++) top = Math.max(top, g ? g[i] : Math.hypot(wind.u[i], wind.v[i]));
       vmax = Math.max(speed.upTo(top + (sea ? sea.max : 0)), motor ? motor.kn : 0, 1) + (sea ? sea.max : 0);
     }
-    const s = {vmax, end, motor: !!motor || !wind, tack: 0, slow: 0, log: null, path: null};
+    const s = {vmax, end, motor: !!motor || !wind, tack: 0, slow: 0, log: null, path: null, zone: null};
+    const slim = (x, y) => s.zone.has(cellKey(Math.floor(x * 100), Math.floor(y * 100)));
     // Zeit nach der Strecke; setzt s.tack (+1 / -1 = Wind von Steuerbord / Backbord, 0 = Motor) und s.slow (Sekunden unter der Grenze)
     s.go = (x1, y1, x2, y2, t, tack, slow) => {
       const dx = x2 - x1, dy = y2 - y1, nm = Math.hypot(dx, dy) * nmPer((y1 + y2) / 2);
@@ -236,7 +240,11 @@ const Routing = (() => {
         let lead = 0, kn = 0, wave = 1, a = 0, still = 0; const along = cx * sin + cy * cos, cross = cx * cos - cy * sin;
         for (let k = 0; k < (cross ? 3 : 1); k++) {
           const head = course + lead; a = turn(from - head); wave = sea ? calm(head) : 1;
-          still = engine ? motor.kn : speed(w, Math.abs(a)) * dim; kn = still * wave;
+          still = engine ? motor.kn : speed(w, Math.abs(a)) * dim;
+          if (!engine && s.zone) {                          // in Engstellen zählen kurze Kreuzschläge pauschal mit 15 % Abzug
+            const b = speed.sailable(w, Math.abs(a));
+            if (Math.abs(b - Math.abs(a)) > .5 && slim(lon, y1 + dy * f)) still = Math.max(still, speed(w, b) * dim * .85 * Math.cos(b * RAD) / Math.cos(a * RAD));
+          } kn = still * wave;
           if (cross) { if (Math.abs(cross) >= kn) { kn = 0; break; } lead = Math.asin(-cross / kn) / RAD; }
         }
         const drift = Math.cos(lead * RAD), over = kn ? kn * drift + along : 0;                              // Fahrt über Grund
@@ -307,7 +315,8 @@ const Routing = (() => {
       }
     };
   };
-  /* leg: {a, b, margin, ends, box, cache}; Ergebnis: Punkte oder null */
+  /* leg: {a, b, margin, ends, box, cache, path, rail}; Ergebnis: Punkte oder null.
+     rail: Leitlinie durch Engstellen, für die das Gitter zu grob ist: [{x, y, next: Verbindung zum nächsten Punkt}] */
   const search = async (leg, sailor, t0, alive, init = {tack: 0, slow: 0}) => {
     const {a, b, margin, ends, box, cache} = leg;
     const scale = nmPer((a.y + b.y) / 2), len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -315,6 +324,7 @@ const Routing = (() => {
     const K = Math.max(0, Math.min(7, Math.ceil(Math.log2(H * scale / .06)))), U = H / 2 ** K, full = 2 ** K;
     const N = 2 ** 20, id = (i, j) => (i + N) * 2 * N + j + N;
     const cosMin = Math.min(nmPer(box[1]), nmPer(box[3])), h = (x, y) => Math.hypot(b.x - x, b.y - y) * cosMin / sailor.vmax * 3600;
+    const RAIL = 2 ** 19, rail = leg.rail || [], link = 3 * H;
     const best = new Map(), open = heap(), GOAL = -1, motorless = !sailor.motor;
     const start = {i: 0, j: 0, x: a.x, y: a.y, t: t0, tack: init.tack, slow: init.slow, from: null, key: id(0, 0) * 3 + init.tack + 1};
     best.set(start.key, t0); open.push(t0 + h(a.x, a.y), start);
@@ -340,6 +350,22 @@ const Routing = (() => {
         best.set(k, t); open.push(t + (key === GOAL ? 0 : h(x, y)), {i, j, x, y, t, tack: sailor.tack, slow: sailor.slow, from: n, key: k});
       };
       if (db < 5 * H) reach(GOAL, 0, 0, b.x, b.y, nid * 400 + 399);
+      for (let k = 0; k < rail.length; k++) {                // auf die Leitlinie, sie entlang oder von ihr herunter
+        const p = rail[k], on = n.i === RAIL, side = on && (k === n.j + 1 && rail[n.j].next || k === n.j - 1 && p.next);
+        if (side || !on && Math.abs(p.x - n.x) < link && Math.abs(p.y - n.y) < link) reach(id(RAIL, k), RAIL, k, p.x, p.y, 'r' + nid + '_' + k);
+      }
+      if (n.i === RAIL) {
+        const ci = Math.round((n.x - a.x) / H), cj = Math.round((n.y - a.y) / H);
+        for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) {
+          const x = a.x + (ci + u) * H, y = a.y + (cj + v) * H;
+          if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) reach(id((ci + u) * full, (cj + v) * full), (ci + u) * full, (cj + v) * full, x, y, 'l' + nid + '_' + u + '_' + v);
+        }
+        if (Math.min(da, db) < 10 * H) for (let k = 1; k <= K; k++) {   // nahe an Start und Ziel auch auf die feinen Stufen
+          const s = full >> k, fi = Math.round((n.x - a.x) / U / s) * s, fj = Math.round((n.y - a.y) / U / s) * s;
+          if (Math.min(da, db) < 10 * U * s) reach(id(fi, fj), fi, fj, a.x + fi * U, a.y + fj * U, 'f' + nid + '_' + k);
+        }
+        continue;
+      }
       for (let k = 0; k <= K; k++) {
         const s = full >> k;
         if (n.i % s || n.j % s) continue;
@@ -377,9 +403,85 @@ const Routing = (() => {
     return {pts, t, end, log};
   };
 
+  /* ---------- Engstellen ----------
+     Kürzester Weg auf einem feinen Raster mit Abstand zur Küste. pad: Rand um den Abschnitt in sm */
+  const thread = async (leg, pad, alive) => {
+    const {a, b, margin, ends} = leg, scale = nmPer((a.y + b.y) / 2), p = pad / scale;
+    const x0 = Math.max(leg.box[0], Math.min(a.x, b.x) - p), x1 = Math.min(leg.box[2], Math.max(a.x, b.x) + p), y0 = Math.max(leg.box[1], Math.min(a.y, b.y) - p), y1 = Math.min(leg.box[3], Math.max(a.y, b.y) + p);
+    const c = Math.max(.06 / scale, Math.sqrt((x1 - x0) * (y1 - y0) / 4e6)), nx = Math.ceil((x1 - x0) / c), ny = Math.ceil((y1 - y0) / c), n = nx * ny;
+    const d = new Float32Array(n).fill(1e9);                // Abstand zur Küste in Rasterschritten
+    for (let gx = Math.floor(x0 / CELL); gx <= x1 / CELL; gx++) for (let gy = Math.floor(y0 / CELL); gy <= y1 / CELL; gy++) for (const e of grid.get(cellKey(gx, gy)) || []) {
+      const m = Math.ceil(Math.hypot(e[2] - e[0], e[3] - e[1]) / c * 3) + 1;
+      for (let i = 0; i <= m; i++) {
+        const u = (e[0] + (e[2] - e[0]) * i / m - x0) / c | 0, v = (e[1] + (e[3] - e[1]) * i / m - y0) / c | 0;
+        if (u >= 0 && v >= 0 && u < nx && v < ny) d[v * nx + u] = 0;
+      }
+    }
+    const pass = (i, j, w) => { if (d[j] + w < d[i]) d[i] = d[j] + w; }, R2 = Math.SQRT2;
+    for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) { const i = v * nx + u; if (u) pass(i, i - 1, 1); if (v) { pass(i, i - nx, 1); if (u) pass(i, i - nx - 1, R2); if (u < nx - 1) pass(i, i - nx + 1, R2); } }
+    for (let v = ny - 1; v >= 0; v--) for (let u = nx - 1; u >= 0; u--) { const i = v * nx + u; if (u < nx - 1) pass(i, i + 1, 1); if (v < ny - 1) { pass(i, i + nx, 1); if (u < nx - 1) pass(i, i + nx + 1, R2); if (u) pass(i, i + nx - 1, R2); } }
+    await pause(); if (!alive()) return null;
+    const cell = q => Math.min(ny - 1, (q.y - y0) / c | 0) * nx + Math.min(nx - 1, (q.x - x0) / c | 0), X = i => x0 + (i % nx + .5) * c, Y = i => y0 + ((i / nx | 0) + .5) * c;
+    const need = margin / scale / c + .7, wide = .3 / scale / c;
+    const may = i => d[i] >= need || ends.some(q => { const w = Math.hypot(X(i) - q.x, Y(i) - q.y); return w <= q.skip + c || w <= q.relax && d[i] > 0; });
+    const from = new Int32Array(n).fill(-1), g = new Float32Array(n).fill(1e9), shut = new Uint8Array(n), open = heap(), A = cell(a), B = cell(b), bx = B % nx, by = B / nx | 0;
+    g[A] = 0; from[A] = A; open.push(0, A);
+    let tick = performance.now(), count = 0;
+    while (open.size) {
+      if (!(++count & 4095) && performance.now() - tick > 40) { await pause(); if (!alive()) return null; tick = performance.now(); }
+      const i = open.pop(), u = i % nx, v = i / nx | 0;
+      if (i === B) break;
+      if (shut[i]) continue;
+      shut[i] = 1;
+      const gi = g[i], near = d[i] < wide ? 1.5 : 1;
+      for (let q = 0; q < 8; q++) {
+        const du = q < 3 ? -1 : q < 5 ? 0 : 1, dv = [-1, 0, 1, -1, 1, -1, 0, 1][q], u2 = u + du, v2 = v + dv;
+        if (u2 < 0 || v2 < 0 || u2 >= nx || v2 >= ny) continue;
+        const j = v2 * nx + u2, t = Math.fround(gi + (du && dv ? R2 : 1) * near);
+        if (t >= g[j] || !may(j) || du && dv && !(may(i + du) && may(i + dv * nx))) continue;
+        g[j] = t; from[j] = i;
+        const ax = Math.abs(u2 - bx), ay = Math.abs(v2 - by); open.push(t + Math.max(ax, ay) + (R2 - 1) * Math.min(ax, ay), j);
+      }
+    }
+    if (from[B] < 0) return null;
+    const way = [b]; for (let i = B; i !== A; i = from[i]) if (i !== B) way.push({x: X(i), y: Y(i)});
+    way.push(a); way.reverse();
+    const ok = (p, q) => free(p.x, p.y, q.x, q.y, margin, ends), out = [a];
+    for (let i = 0; i < way.length - 1;) {                  // Zwischenpunkte auslassen, solange der Weg frei bleibt
+      let k = i + 1; if (!ok(way[i], way[k])) return null;
+      while (k < way.length - 1 && ok(way[i], way[k + 1])) k++;
+      out.push(way[k]); i = k;
+    }
+    return out;
+  };
+  /* Enge Teile eines Wegs als Leitlinie, je Seite etwas verlängert */
+  const railOf = leg => {
+    const pts = [], scale = nmPer((leg.a.y + leg.b.y) / 2);
+    leg.path.forEach((q, i) => {
+      if (!i) return pts.push({...q});
+      const p = leg.path[i - 1], m = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) * scale / .7);
+      for (let k = 1; k <= m; k++) pts.push({x: p.x + (q.x - p.x) * k / m, y: p.y + (q.y - p.y) * k / m});
+    });
+    const slim = pts.map((q, i) => i < pts.length - 1 && !free(q.x, q.y, pts[i + 1].x, pts[i + 1].y, 1, []));
+    return pts.map((q, i) => ({...q, next: i < pts.length - 1 && slim.slice(Math.max(0, i - 4), i + 5).some(Boolean)})).filter((q, i, all) => q.next || i && all[i - 1].next);
+  };
+
+  /* Felder von 0,01 Grad, die höchstens 0,6 sm neben der Leitlinie liegen */
+  const zoneOf = rail => {
+    const zone = new Set();
+    rail.forEach((p, i) => {
+      if (!p.next) return;
+      const q = rail[i + 1], w = .6 / nmPer(p.y);
+      for (let cx = Math.floor((Math.min(p.x, q.x) - w) * 100); cx <= (Math.max(p.x, q.x) + w) * 100; cx++) for (let cy = Math.floor((Math.min(p.y, q.y) - w) * 100); cy <= (Math.max(p.y, q.y) + w) * 100; cy++)
+        if (ptSeg((cx + .5) / 100, (cy + .5) / 100, p.x, p.y, q.x, q.y) < w) zone.add(cellKey(cx, cy));
+    });
+    return zone;
+  };
+
   /* ---------- Planung ----------
      plan: Weg übers Wasser ohne Wind. Legt Ausschnitt und Landabstand je Abschnitt fest */
-  const MARGINS = [.3, .1, 0];
+  // Landabstand in sm; zweiter Wert: Engstellen fein absuchen, mit Rand als Anteil der Länge
+  const TRIES = [[.3], [.1], [.1, .5], [.05, .5], [.05, .15], [0, .5], [0, .15]];
   const nm = (p, q) => { const y1 = my(p.lat), y2 = my(q.lat); return Math.hypot(q.lon - p.lon, y2 - y1) * nmPer((y1 + y2) / 2); };
   const plan = async (pts, get, alive) => {
     const area = areaOf(pts);
@@ -406,12 +508,12 @@ const Routing = (() => {
     const ship = makeSailor(null), legs = []; let W = Infinity, S = Infinity, O = -Infinity, N = -Infinity;
     for (let i = 1; i < pts.length; i++) {
       let leg = null;
-      for (const margin of MARGINS) {
+      for (const [margin, fine] of TRIES) {
         const l = {a: ends[i - 1], b: ends[i], margin, ends: [ends[i - 1], ends[i]], box: [big[0], my(big[1]), big[2], my(big[3])], cache: new Map()};
-        const raw = await search(l, ship, 0, alive), fine = raw && await polish(l, ship, 0, raw, alive, {tack: 0, slow: 0});
+        const raw = fine ? await thread(l, 15 + span * fine, alive) : await search(l, ship, 0, alive), done = raw && await polish(l, ship, 0, raw, alive, {tack: 0, slow: 0});
         if (!alive()) return null;
-        const path = fine && fine.pts;
-        if (path) { leg = l; l.path = path; path.forEach(p => { W = Math.min(W, p.x); O = Math.max(O, p.x); S = Math.min(S, p.y); N = Math.max(N, p.y); }); break; }
+        const path = done && done.pts;
+        if (path) { leg = l; l.path = path; if (fine) { l.rail = railOf(l); l.zone = zoneOf(l.rail); } path.forEach(p => { W = Math.min(W, p.x); O = Math.max(O, p.x); S = Math.min(S, p.y); N = Math.max(N, p.y); }); break; }
       }
       if (!leg) throw new Error('Zwischen Punkt ' + i + ' und ' + (i + 1) + ' gibt es keinen Weg übers Wasser.');
       legs.push(leg);
@@ -424,7 +526,7 @@ const Routing = (() => {
   const sail = async (plan, wind, speed, t0, alive, opt) => {
     const ship = makeSailor(wind, speed, opt), out = [], log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false}]; let t = t0, state = {tack: 0, slow: 0};
     for (const leg of plan.legs) {
-      ship.path = leg.path;
+      ship.path = leg.path; ship.zone = leg.zone || null;
       const raw = await search(leg, ship, t, alive, state);
       const fine = raw && await polish(leg, ship, t, raw, alive, state);
       if (!fine || fine.t === Infinity) return null;
@@ -435,14 +537,30 @@ const Routing = (() => {
     return {pts, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
   };
 
-  /* ---------- Wind von Open-Meteo ---------- */
+  /* ---------- Wind von Open-Meteo ----------
+     area: [W, S, O, N] oder Funktion (lon, lat). Ohne area gilt das Modell überall */
+  // DMI und MET Norway rechnen auf einem Lambert-Gitter: Mitte lon0/lat0, Ecke unten links, Ausdehnung in km
+  const lambert = (lon0, lat0, corner, w, h) => {
+    const n = Math.sin(lat0 * RAD), F = Math.cos(lat0 * RAD) * Math.tan(Math.PI / 4 + lat0 * RAD / 2) ** n / n, r = lat => 6371.229 * F / Math.tan(Math.PI / 4 + lat * RAD / 2) ** n;
+    const xy = (lon, lat) => [r(lat) * Math.sin(n * (lon - lon0) * RAD), -r(lat) * Math.cos(n * (lon - lon0) * RAD)], [x0, y0] = xy(...corner);
+    return (lon, lat) => { const [x, y] = xy(lon, lat); return x > x0 && y > y0 && x < x0 + w && y < y0 + h; };
+  };
   const MODELS = [
-    {id: 'icon_eu', name: 'ICON-EU', color: '#1553c4', from: 'Deutscher Wetterdienst', km: 6.5, meta: 'dwd_icon_eu_native'},
+    {id: 'icon_eu', name: 'ICON-EU', color: '#1553c4', from: 'Deutscher Wetterdienst', km: 6.5, meta: 'dwd_icon_eu_native', area: [-23.5, 29.5, 62.5, 70.5]},
     {id: 'ecmwf_ifs', name: 'ECMWF', color: '#0b7a3b', from: 'ECMWF (IFS)', km: 9, meta: 'ecmwf_ifs'},
     {id: 'meteofrance_arpege_europe', name: 'ARPEGE', color: '#d45500', from: 'Météo-France', km: 11, meta: 'meteofrance_arpege_europe'},
-    {id: 'italia_meteo_arpae_icon_2i', name: 'ICON-2I', color: '#111111', from: 'ItaliaMeteo, ARPAE', km: 2, meta: 'italia_meteo_arpae_icon_2i'},
-    {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f', from: 'Météo-France', km: 2.5, meta: 'meteofrance_arome_france0025'}
+    {id: 'italia_meteo_arpae_icon_2i', name: 'ICON-2I', color: '#111111', from: 'ItaliaMeteo, ARPAE', km: 2, meta: 'italia_meteo_arpae_icon_2i', area: [3, 33.7, 22, 48.9]},
+    {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f', from: 'Météo-France', km: 2.5, meta: 'meteofrance_arome_france0025', area: [-12, 37.5, 16, 55.4]},
+    {id: 'dmi_harmonie_arome_europe', name: 'HARMONIE', color: '#7b2fbe', from: 'Dänischer Wetterdienst DMI', km: 2, meta: 'dmi_harmonie_arome_europe', area: lambert(-8, 55.5, [-25.422, 39.671], 3810, 3210)},
+    {id: 'metno_nordic', name: 'MET Nordic', color: '#6b5d00', from: 'MET Norway', km: 1, meta: 'metno_nordic_pp', area: lambert(15, 63, [1.9185, 52.3027], 1795, 2320)}
   ];
+  /* Modelle, die den ganzen Ausschnitt abdecken: höchstens fünf, sonst reicht das Abfragelimit nicht */
+  const modelsFor = box => {
+    const rim = []; for (let i = 0; i <= 8; i++) for (const k of [0, 8]) for (const [a, b] of [[i, k], [k, i]]) rim.push([box[0] + (box[2] - box[0]) * a / 8, box[1] + (box[3] - box[1]) * b / 8]);
+    const has = m => !m.area || (typeof m.area === 'function' ? rim.every(p => m.area(...p)) : box[0] >= m.area[0] && box[1] >= m.area[1] && box[2] <= m.area[2] && box[3] <= m.area[3]);
+    const list = MODELS.filter(has), italy = list.some(m => m.id === 'italia_meteo_arpae_icon_2i');
+    return list.filter(m => !(italy && m.id === 'dmi_harmonie_arome_europe')).slice(0, 5);   // HARMONIE ist für Atlantik, Nord- und Ostsee gedacht
+  };
   const gridOf = (box, max, step) => {
     const w = box[2] - box[0], h = box[3] - box[1];
     while ((Math.ceil(w / step) + 1) * (Math.ceil(h / step) + 1) > max) step *= 1.03;
@@ -496,15 +614,16 @@ const Routing = (() => {
     return m;
   };
   const loadWind = async (box, ask) => {
+    const list = modelsFor(box);
     const marine = loadMarine(box, ask).catch(() => null);  // ohne Wellen und Strömung geht es auch
     // mit Böen zählt jeder Punkt als 1,5 Abfragen, erlaubt sind 600 je Minute
     const {step, nx, ny, at} = gridOf(box, 380, .0625);
-    const wait = askAll('https://api.open-meteo.com/v1/forecast', at, '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&models=' + MODELS.map(m => m.id), ask);
+    const wait = askAll('https://api.open-meteo.com/v1/forecast', at, '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&models=' + list.map(m => m.id), ask);
     // Angaben zum letzten Modelllauf; ohne sie geht es auch
-    const metas = wait.then(() => Promise.all(MODELS.map(m => ask('https://api.open-meteo.com/data/' + m.meta + '/static/meta.json').catch(() => null))), () => []);
+    const metas = wait.then(() => Promise.all(list.map(m => ask('https://api.open-meteo.com/data/' + m.meta + '/static/meta.json').catch(() => null))), () => []);
     const rows = await wait, info = await metas;
     const time = rows[0].hourly.time, models = {};
-    for (const {id} of MODELS) {
+    for (const {id} of list) {
       const cols = rows.map(r => [r.hourly['wind_speed_10m_' + id], r.hourly['wind_direction_10m_' + id]]);
       if (cols.some(c => !c[0] || !c[1])) continue;          // deckt den Ausschnitt nicht ganz ab
       let nt = 0; while (nt < time.length && cols.every(c => c[0][nt] != null && c[1][nt] != null)) nt++;
@@ -519,12 +638,12 @@ const Routing = (() => {
         gusts.forEach((c, k) => { let next = null; for (let t = nt - 1; t >= 0; t--) { if (c[t] != null) next = c[t]; g[t * at.length + k] = Math.max(next ?? 0, cols[k][0][t]); } });
       }
       models[id] = {lon0: box[0], lat0: box[1], step, nx, ny, t0: time[0], nt, u, v, g};
-      const x = info[MODELS.findIndex(m => m.id === id)];
+      const x = info[list.findIndex(m => m.id === id)];
       if (x) Object.assign(models[id], {run: x.last_run_initialisation_time, ready: x.last_run_availability_time, every: x.update_interval_seconds});
     }
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
     return {version: 3, box, fetched: Date.now(), models, marine: await marine};
   };
-  return {MODELS, plan, sail, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
+  return {MODELS, modelsFor, plan, sail, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();
 if (typeof module !== 'undefined') module.exports = Routing;

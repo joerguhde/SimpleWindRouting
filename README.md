@@ -6,7 +6,7 @@ Simple wind routing web app in addition to a navigation app like Orca or Navigon
 
 Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Die App läuft im Browser, ist für das iPad gemacht und braucht kein Konto.
 
-> **Nicht zum Navigieren.** Tiefen, Hindernisse und Sperrgebiete sind nicht berücksichtigt. Prüfe jede Route auf einer Seekarte.
+> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse und Sperrgebiete sind nicht berücksichtigt. Prüfe jede Route auf einer Seekarte.
 
 ![Drei Routen von Lavrio nach Paros](bild.png)
 
@@ -21,15 +21,29 @@ Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Di
 
 Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Home-Bildschirm: in Safari „Teilen“, dann „Zum Home-Bildschirm“.
 
-**Gebiete:** Kanaren und das Mittelmeer etwa von Korsika und Sardinien bis Rhodos, mit Italien, Kroatien und Griechenland.
+**Gebiet:** Europas Küsten von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.
+
+**Gezeitenreviere:** Die App kennt nur die Küstenlinie bei Hochwasser. Routen können über Watt führen. Wegpunkte im Fahrwasser helfen.
 
 ## Wie die App rechnet
 
-- **Wind:** ICON-EU, ECMWF, ARPEGE, ICON-2I und AROME, soweit sie das Gebiet abdecken. Jedes Modell ergibt eine eigene Route.
+- **Wind:** Je nach Gebiet zwei bis fünf Modelle. Jedes ergibt eine eigene Route.
+
+  | Modell | Raster | Gebiet |
+  |---|---|---|
+  | ECMWF | 9 km | überall |
+  | ARPEGE | 11 km | überall |
+  | ICON-EU | 6,5 km | überall außer Kanaren und Madeira |
+  | AROME | 2,5 km | Portugal bis Kanal, südliche Nordsee, westliches Mittelmeer, westliche Ostsee |
+  | ICON-2I | 2 km | rund um Italien, Adria |
+  | HARMONIE (DMI) | 2 km | Biskaya, Kanal, Britische Inseln, Nordsee, Ostsee |
+  | MET Nordic | 1 km | Norwegen, nördliche Ostsee |
+
 - **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren, eine Wende oder Halse kostet 60 Sekunden.
 - **Fahrt:** Polar mal eingestellte Leistung, in der astronomischen Nacht zusätzlich mal Nachtleistung.
 - **Wellen:** Windsee und Dünung bremsen je nach Höhe, Periode, Richtung und Wasserlinienlänge. Das ist eine Näherung.
-- **Strömung:** schiebt, bremst oder versetzt das Boot. Der Vorhaltewinkel ist eingerechnet.
+- **Engstellen:** Wo das Gitter zu grob ist, legt die App erst einen feinen Weg durchs Fahrwasser. Kreuzen zählt dort pauschal.
+- **Strömung:** schiebt, bremst oder versetzt das Boot. Der Vorhaltewinkel ist eingerechnet. Gezeitenstrom ist enthalten, im 8-km-Raster aber geglättet.
 - **Motor:** geht an, wenn die Fahrt unter Segeln länger als eingestellt unter der Grenze liegt.
 
 ## Bitte sparsam laden

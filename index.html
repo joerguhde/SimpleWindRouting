@@ -156,6 +156,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
   <p class="note">Ohne Tiefen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
   <p class="note"><a href="kontakt.html">Kontakt, Datenschutz und Rechtliches</a></p>
+  <button id="reset" type="button">Alles zurücksetzen</button>
 </aside>
 <dialog id="info2" aria-labelledby="info2h">
   <h2 id="info2h">Woher bekomme ich eine Polar?</h2>
@@ -177,20 +178,25 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>Polar öffnen:</b> Die Polar sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben.</li>
     <li><b>Boot einstellen:</b> Trage die Wasserlinienlänge ein. Alle anderen Werte sind vorbelegt, das i erklärt sie.</li>
     <li><b>Routing starten:</b> Wähle die Abfahrt und starte. Fehlt aktueller Wind, erscheint „Wind laden“.</li>
-    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Liegen die Routen nah beieinander, ist die Vorhersage eher verlässlich. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Gestrichelt heißt Motor.</li>
+    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Liegen die Routen nah beieinander, ist die Vorhersage eher verlässlich. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Gestrichelt heißt Motor.</li>
   </ol>
   <h2>Was die App nicht kann</h2>
   <ul>
     <li>Sie kennt keine Wassertiefen, Felsen, Sperrgebiete und Verkehrstrennungsgebiete. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
     <li>Die Küste ist vereinfacht. Routen halten möglichst 0,3 sm Abstand, an engen Stellen weniger.</li>
-    <li>Sie rechnet nur für die Kanaren und das Mittelmeer etwa von Korsika und Sardinien bis Rhodos, mit Italien, Kroatien und Griechenland.</li>
+    <li><b>Watt und Gezeiten:</b> Die App kennt nur die Küstenlinie bei Hochwasser. In der Nordsee, im Kanal und am Atlantik kann eine Route über Flächen führen, die bei Ebbe trockenfallen. Lege dort Wegpunkte ins Fahrwasser. Gezeitenstrom ist eingerechnet, in Engstellen aber oft zu schwach. Wasserstände fehlen.</li>
+    <li>Sie rechnet für ganz Europas Küsten: von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.</li>
+    <li>Kanäle wie der Nord-Ostsee-Kanal oder der Kanal von Korinth und die Höhe von Brücken sind nicht berücksichtigt.</li>
+    <li>In sehr engen Durchfahrten wie den Dardanellen zeichnet sie keine Kreuzschläge, sondern rechnet sie pauschal ein. In Schären und Fjorden kann das Rechnen deutlich länger dauern.</li>
     <li>Wind, Wellen und Strömung sind Vorhersagen in einem groben Raster. Böen am Kap, Düsen und Hafeneinfahrten fehlen.</li>
   </ul>
   <h2>Wenn etwas nicht klappt</h2>
   <ul>
+    <li><b>Großer Umweg:</b> Die App meidet Durchfahrten, die schmaler als etwa 0,6 sm sind, solange es einen anderen Weg gibt. Setze einen Wegpunkt hinein, wenn du durchfahren willst.</li>
     <li><b>„Kein Ergebnis“:</b> Die Vorhersage dieses Modells endet vor der Ankunft. Andere Modelle reichen weiter, oder du wählst eine frühere Abfahrt.</li>
     <li><b>„Wegpunkte liegen zu dicht“:</b> Lösche Wegpunkte, bis alle mindestens 3 sm auseinanderliegen.</li>
     <li><b>Polar wird nicht gelesen:</b> Es muss eine Texttabelle sein (.pol, .csv oder .txt), kein PDF oder Excel.</li>
+    <li><b>Neu anfangen:</b> „Alles zurücksetzen“ ganz unten in der Leiste löscht Route, Polar, Einstellungen und Wind von deinem Gerät.</li>
     <li><b>App vom Home-Bildschirm:</b> Dort musst du Route und Polar eventuell noch einmal öffnen, weil sie getrennt vom Browser speichert.</li>
   </ul>
   <h2>Bitte sparsam laden</h2>
@@ -214,7 +220,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=7"></script>
+<script src="routing.js?v=8"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -342,7 +348,7 @@ let undo = [];                                             // Punktlisten vor je
 let map = null, layer = null, windLayer = null, seamarks = null;
 const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
 if (window.L) {
-  map = L.map('map', {zoomControl: false}).setView([54.6, 10.6], 7);
+  map = L.map('map', {zoomControl: false}).fitBounds([[31, -14], [64, 34]]);
   L.control.zoom({position: 'topright', zoomInTitle: 'Vergrößern', zoomOutTitle: 'Verkleinern'}).addTo(map);
   L.control.scale({imperial: false, position: 'topleft'}).addTo(map);
   const base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
@@ -675,6 +681,9 @@ const sailAll = async (plan, dep, me) => {
   last = {plan, dep}; shown = found; shownGust = gust; startTime(dep);
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
   if (!wind.marine) notes.push('Wellen und Strömung waren nicht verfügbar und fehlen in der Rechnung.');
+  // Nordsee, Kanal, Britische Inseln, Atlantikküste
+  if (plan.legs.some(l => l.path.some(p => { const lat = Routing.latOf(p.y); return lat > 45.5 && p.x < 9.1 && !(lat > 57.5 && p.x > 3) || lat > 36 && p.x < -5.6; })))
+    notes.push('Achtung, Gezeiten: Die App kennt kein Watt und keine Wassertiefen. Die Route kann über Flächen führen, die bei Ebbe trockenfallen.');
   if (plan.margin < .3) notes.push('Enge Stelle: Dort hält die Route nur ' + (plan.margin ? num(plan.margin) + ' sm Abstand zum Land.' : 'knapp Abstand zum Land.'));
   rsay(notes.join(' ')); $('go').disabled = false;
   if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {paddingTopLeft: [50, 50], paddingBottomRight: [50, 180]});
@@ -765,6 +774,12 @@ document.querySelectorAll('[name=view]').forEach(e => { e.onchange = () => { vie
 $('time').oninput = () => { viewTime = +$('time').value; requestAnimationFrame(showTime); };
 $('go').onclick = startRouting;
 $('fit').onclick = fit;
+$('reset').onclick = () => {
+  if (!confirm('Alles zurücksetzen? Route, Polar, Einstellungen und der geladene Wind werden von diesem Gerät gelöscht.')) return;
+  try { [KEY, POLAR, MOTOR].forEach(k => localStorage.removeItem(k)); } catch {}
+  const done = () => location.replace(location.pathname);
+  try { const q = indexedDB.deleteDatabase('windrouting'); q.onsuccess = q.onerror = q.onblocked = done; } catch { done(); }
+};
 $('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
