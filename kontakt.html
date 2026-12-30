@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Windrouting: Kontakt und Rechtliches</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:light}
+body{max-width:680px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px 48px;font:17px/1.55 -apple-system,system-ui,"Segoe UI",sans-serif;color:#12222e;background:#fff}
+h1{font-size:26px;line-height:1.2}h2{font-size:19px;margin:32px 0 6px}
+p{margin:0 0 12px}ul{padding-left:20px}li{margin-bottom:8px}
+a{color:#1b4fa0}
+.back{display:inline-block;padding:10px 14px;border:1px solid #12222e;border-radius:8px;color:#12222e;text-decoration:none}
+</style>
+</head>
+<body>
+<a class="back" href="./">Zurück zur App</a>
+<h1>Kontakt und Rechtliches</h1>
+
+<h2>Kontakt</h2>
+<p>Jörg Uhde<br>München<br><a id="mail"></a><noscript>Die E-Mail-Adresse wird nur mit JavaScript angezeigt.</noscript></p>
+<p>Windrouting ist ein privates, kostenloses Projekt ohne Werbung.</p>
+
+<h2>Haftung</h2>
+<p>Die App zeigt grobe Routenvorschläge und geschätzte Fahrzeiten für die Planung an Land. Sie ist nicht zum Navigieren geeignet. Tiefen, Hindernisse, Sperrgebiete und Verkehrsregeln berücksichtigt sie nicht, Küstenlinien sind vereinfacht, und Vorhersagen können falsch sein oder fehlen.</p>
+<p>Die Verantwortung für Boot, Crew und Fahrt liegt immer bei der Schiffsführung. Nutze amtliche Seekarten, aktuelle Wetterberichte und Warnungen. Die App wird ohne Gewähr für Richtigkeit und Verfügbarkeit bereitgestellt. Die gesetzliche Haftung, etwa bei Vorsatz und grober Fahrlässigkeit, bleibt davon unberührt.</p>
+
+<h2>Datenschutz</h2>
+<p>Es gibt keine Konten, keine Werbung und keine Auswertung deines Verhaltens. Die App setzt keine Cookies.</p>
+<p><b>Auf deinem Gerät:</b> Route, Polar, Einstellungen und der zuletzt geladene Wind werden nur in deinem Browser gespeichert, damit du sie nicht jedes Mal neu öffnen musst. Du löschst sie, indem du in den Browser-Einstellungen die Daten dieser Website entfernst. GPX-Datei und Polar werden nicht hochgeladen.</p>
+<p><b>Bei anderen Diensten:</b> Dein Browser holt Programm, Karte und Wetter direkt bei diesen Anbietern. Sie sehen dabei technisch bedingt deine IP-Adresse und Angaben zum Browser. Einige sitzen in den USA oder nutzen Server dort.</p>
+<ul>
+  <li><a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">GitHub Pages</a>: liefert die App und die Küstendaten aus. An den Küstendaten ist das Gebiet erkennbar.</li>
+  <li><a href="https://www.cloudflare.com/de-de/privacypolicy/">cdnjs (Cloudflare)</a>: liefert die Kartenbibliothek aus.</li>
+  <li><a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap</a> und <a href="https://www.openseamap.org/">OpenSeaMap</a>: liefern die Kartenbilder. Sie erfahren den Ausschnitt, den du ansiehst.</li>
+  <li><a href="https://open-meteo.com/en/terms">Open-Meteo</a>: liefert Wind, Wellen und Strömung. Der Dienst erfährt das Gebiet rund um deine Route, aber nicht die Route selbst. Laut Anbieter werden Protokolle nach 90 Tagen gelöscht.</li>
+</ul>
+<p>Rechtsgrundlage ist das berechtigte Interesse, die App überhaupt anzeigen zu können (Art. 6 Abs. 1 lit. f DSGVO). Wenn du eine E-Mail schreibst, wird sie nur zur Beantwortung verwendet. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch und kannst dich bei einer Datenschutzbehörde beschweren.</p>
+
+<h2>Datenquellen und Lizenzen</h2>
+<ul>
+  <li>Wind, Wellen und Strömung: <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>, mit Modellen von Deutschem Wetterdienst, EZMW (ECMWF), Météo-France und ItaliaMeteo/ARPAE. Die App rechnet die Werte auf Route und Zeit um.</li>
+  <li>Karte: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>. Seezeichen: © <a href="https://www.openseamap.org/">OpenSeaMap</a>.</li>
+  <li>Küstenlinien für die Berechnung: © OpenStreetMap-Mitwirkende, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, vereinfacht.</li>
+  <li>Kartenbibliothek: <a href="https://leafletjs.com/">Leaflet</a>, BSD-2-Lizenz.</li>
+  <li>Programmcode: <a href="https://github.com/joerguhde/SimpleWindRouting">GitHub</a>, MIT-Lizenz.</li>
+</ul>
+<script>
+// Adresse erst beim Anzeigen zusammensetzen, damit einfache Sammelprogramme sie nicht finden
+const a = [...atob('dGVuLmVuaWxuby1lZGh1QGduaXR1b3Jkbml3')].reverse().join(''), m = document.getElementById('mail');
+m.textContent = a; m.href = 'mailto:' + a;
+</script>
+</body>
+</html>
