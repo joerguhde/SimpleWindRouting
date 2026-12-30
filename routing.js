@@ -173,12 +173,23 @@ const Routing = (() => {
         const go = kn < .05 ? 0 : Math.min(part, kn * left / 3600), dt = go ? go / kn * 3600 : left;
         if (s.log) { s.log.wind = Math.max(s.log.wind, mean); if (wind.g) s.log.gust = Math.max(s.log.gust, mix(wind.g)); if (engine) s.log.motor += dt; }
         t += dt; done += go;
+        if (s.log) s.log.track.push({x: x1 + dx * done / nm, y: y1 + dy * done / nm, t, motor: !!engine});
         if (weak && !engine) slow += dt;
       }
       s.tack = tack; s.slow = slow;
       return t > end ? Infinity : t;
     };
     return s;
+  };
+
+  /* Wind an einem Ort: {kn, dir} oder null außerhalb von Ausschnitt und Vorhersage */
+  const windAt = (w, lat, lon, t, gust) => {
+    const px = (lon - w.lon0) / w.step, py = (lat - w.lat0) / w.step, pt = (t - w.t0) / 3600;
+    if (px < 0 || py < 0 || pt < 0 || px > w.nx - 1 || py > w.ny - 1 || pt > w.nt - 1 || gust && !w.g) return null;
+    const ix = Math.min(px | 0, w.nx - 2), iy = Math.min(py | 0, w.ny - 2), it = Math.min(pt | 0, w.nt - 2), fx = px - ix, fy = py - iy, ft = pt - it;
+    const mix = g => { let sum = 0; for (let k = 0; k < 8; k++) sum += g[((it + (k >> 2)) * w.ny + iy + (k >> 1 & 1)) * w.nx + ix + (k & 1)] * (k >> 2 ? ft : 1 - ft) * (k >> 1 & 1 ? fy : 1 - fy) * (k & 1 ? fx : 1 - fx); return sum; };
+    const u = mix(w.u), v = mix(w.v), mean = Math.hypot(u, v);
+    return {kn: gust ? Math.max(mean, mix(w.g)) : mean, dir: (Math.atan2(-u, -v) / RAD + 360) % 360};
   };
 
   /* ---------- Suche (A* auf einem Gitter, das um Start und Ziel feiner wird) ---------- */
@@ -260,7 +271,7 @@ const Routing = (() => {
       }
       drop(); await pause(); if (!alive()) return null;
     }
-    sailor.log = {wind: 0, gust: 0, motor: 0};
+    sailor.log = {wind: 0, gust: 0, motor: 0, track: []};
     const t = run(pts), end = {tack: sailor.tack, slow: sailor.slow}, log = sailor.log; sailor.log = null;
     return {pts, t, end, log};
   };
@@ -310,17 +321,17 @@ const Routing = (() => {
   };
   /* sail: schnellste Route für ein Windmodell. t0 in Unix-Sekunden. null = kommt nicht rechtzeitig an */
   const sail = async (plan, wind, speed, t0, alive, opt) => {
-    const ship = makeSailor(wind, speed, opt), out = [], log = {wind: 0, gust: 0, motor: 0}; let t = t0, state = {tack: 0, slow: 0};
+    const ship = makeSailor(wind, speed, opt), out = [], log = {wind: 0, gust: 0, motor: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false}]; let t = t0, state = {tack: 0, slow: 0};
     for (const leg of plan.legs) {
       ship.path = leg.path;
       const raw = await search(leg, ship, t, alive, state);
       const fine = raw && await polish(leg, ship, t, raw, alive, state);
       if (!fine || fine.t === Infinity) return null;
       out.push(...fine.pts.slice(out.length ? 1 : 0)); t = fine.t; state = fine.end;
-      log.wind = Math.max(log.wind, fine.log.wind); log.gust = Math.max(log.gust, fine.log.gust); log.motor += fine.log.motor;
+      log.wind = Math.max(log.wind, fine.log.wind); log.gust = Math.max(log.gust, fine.log.gust); log.motor += fine.log.motor; track.push(...fine.log.track);
     }
     const pts = out.map(p => ({lat: latOf(p.y), lon: p.x}));
-    return {pts, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
+    return {pts, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
   };
 
   /* ---------- Wind von Open-Meteo ---------- */
@@ -369,6 +380,6 @@ const Routing = (() => {
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
     return {version: 2, box, fetched: Date.now(), models};
   };
-  return {MODELS, plan, sail, loadWind, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
+  return {MODELS, plan, sail, loadWind, windAt, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();
 if (typeof module !== 'undefined') module.exports = Routing;
