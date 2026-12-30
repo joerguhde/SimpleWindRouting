@@ -118,6 +118,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <label for="bWave">Wellenbremse</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span><button class="q" type="button" data-help="bWave" aria-label="Info: Wellenbremse"><i>i</i></button>
     <label for="bPerf">Leistung der Polar</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span><button class="q" type="button" data-help="bPerf" aria-label="Info: Leistung der Polar"><i>i</i></button>
     <label for="bNight">Leistung bei Nacht</label><span><input id="bNight" type="number" inputmode="numeric" min="10" max="100" step="5" value="60"> %</span><button class="q" type="button" data-help="bNight" aria-label="Info: Leistung bei Nacht"><i>i</i></button>
+    <label for="bMore">Weniger Manöver</label><span><input id="bMore" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="3"> %</span><button class="q" type="button" data-help="bMore" aria-label="Info: Weniger Manöver"><i>i</i></button>
   </div>
 
   <h2>Motor</h2>
@@ -222,7 +223,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=8"></script>
+<script src="routing.js?v=9"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -516,7 +517,7 @@ const askWind = async (url, tries = 4) => {
     : 'Open-Meteo meldet einen Fehler' + (why ? ': ' + why : '.'));
 };
 
-const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave', 'bPerf', 'bNight'];
+const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave', 'bPerf', 'bNight', 'bMore'];
 const gustMode = () => document.querySelector('[name=mode]:checked').value === 'gust';
 const field = id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '.'));
 const lwlOk = () => { const x = field('bLwl'); return x >= 4 && x <= 40; };
@@ -528,9 +529,9 @@ const mark = () => {
 };
 const readBoat = () => {
   if ($('bLwl').value === '') throw new Error('Bitte oben beim Boot die Wasserlinienlänge eintragen.');
-  const lwl = field('bLwl'), wave = field('bWave'), perf = field('bPerf'), night = field('bNight');
-  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300 && perf >= 30 && perf <= 120 && night >= 10 && night <= 100)) throw new Error('Bitte die Werte beim Boot prüfen: Wasserlinienlänge, Wellenbremse, Leistung der Polar und Leistung bei Nacht.');
-  return {lwl, wave, perf, night};
+  const lwl = field('bLwl'), wave = field('bWave'), perf = field('bPerf'), night = field('bNight'), more = field('bMore');
+  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300 && perf >= 30 && perf <= 120 && night >= 10 && night <= 100 && more >= 0 && more <= 20)) throw new Error('Bitte die Werte beim Boot prüfen: Wasserlinienlänge, Wellenbremse, Leistung der Polar, Leistung bei Nacht und Weniger Manöver.');
+  return {lwl, wave, perf, night, more};
 };
 /* Motoreinstellung; null = kein Motor (Grenze 0). Wirft bei ungültigen Werten */
 const readMotor = () => {
@@ -704,7 +705,7 @@ const modelInfo = (m, w) => {
   box.append(sum, dl); return box;
 };
 const sailAll = async (plan, dep, me) => {
-  const alive = () => me === job, boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), night: boat.night, sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
+  const alive = () => me === job, boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), night: boat.night, more: boat.more, sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
   for (const m of Routing.MODELS) {
     const w = wind.models[m.id];
     if (!w) continue;
@@ -722,6 +723,8 @@ const sailAll = async (plan, dep, me) => {
       d.textContent = span((res.end - res.start) * 1000); 
       const kn = v => Math.round(v) + ' kn';
       x.append('Ankunft ' + when(res.end * 1000), document.createElement('br'), 'Strecke ' + num(res.nm) + ' sm', document.createElement('br'), 'Wind bis ' + kn(res.wind) + (w.g ? ', Böen bis ' + kn(res.gust) : ''));
+      const f = res.fastest, less = f && f.turns > res.turns;
+      x.append(document.createElement('br'), res.turns + (less ? ' statt ' + f.turns : '') + ' Manöver' + (less ? ', +' + num(((res.end - res.start) / (f.end - res.start) - 1) * 100) + ' % Zeit' : ''));
       if (wind.marine) x.append(document.createElement('br'), 'Welle bis ' + num(res.wave) + ' m' + (res.lost >= 60 ? ', kostet ' + span(res.lost * 1000).replace(/^0 h /, '') : ''));
       if (res.motor >= 60) x.append(document.createElement('br'), 'Davon unter Motor ' + span(res.motor * 1000));
       if (map) {
@@ -795,6 +798,9 @@ const HELP = {
   bNight: ['Leistung bei Nacht', 'Wie schnell du nachts segelst, zum Beispiel weil du früher reffst. 100 % heißt so schnell wie am Tag.',
     'Der Wert kommt zur Leistung der Polar dazu: Bei 85 % und 60 % bleiben nachts 51 % der Polar. Als Nacht gilt die Zeit vom Ende der astronomischen Abenddämmerung bis zum Beginn der Morgendämmerung, also wenn die Sonne mehr als 18 Grad unter dem Horizont steht. Die App berechnet das für Ort und Datum.',
     'Auf die Fahrt unter Motor wirkt er nicht. Weil du nachts langsamer segelst, springt der Motor aber eher an.'],
+  bMore: ['Weniger Manöver', 'So viel länger darf die Fahrt dauern, wenn dafür Wenden oder Halsen wegfallen. Bei 3 % sind das auf 10 Stunden höchstens 18 Minuten. 0 % nimmt immer die schnellste Route.',
+    'Die App sucht zuerst die schnellste Route und dann die mit den wenigsten Manövern, die noch in diesem Rahmen liegt. Im Ergebnis steht zum Beispiel „3 statt 6 Manöver, +2,1 % Zeit“. Jedes Manöver kostet in der Rechnung 60 Sekunden.',
+    'Mit diesem Wert rechnet die App länger. Kreuzschläge in Engstellen werden pauschal eingerechnet und nicht mitgezählt.'],
   mLimit: ['Motor an unter', 'Liegt die Fahrt unter Segeln unter diesem Wert, rechnet die App nach der eingestellten Wartezeit mit Motor. 0 kn schaltet den Motor ganz aus.',
     'Es zählt die Fahrt durchs Wasser in Richtung des nächsten Wegpunkts, nach Abzug von Leistung, Nacht und Wellen. Ist sie wieder höher, segelt das Boot weiter. Motorstrecken sind auf der Karte gestrichelt.'],
   mAfter: ['Motor an nach', 'So lange muss die Fahrt unter Segeln unter der Grenze liegen, bevor der Motor angeht. Bis dahin segelt das Boot langsam weiter.',

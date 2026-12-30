@@ -177,7 +177,8 @@ const Routing = (() => {
     return LIMIT - Math.sin(lat * RAD) * q.sin - Math.cos(lat * RAD) * q.cos * Math.cos(side * RAD);
   };
 
-  /* opt: {gust: mit Böen statt mittlerem Wind rechnen, motor: {limit kn, after s, kn} oder null, sea: aus prepareSea oder null, night: Prozent der Fahrt unter Segeln in der Nacht}
+  /* opt: {gust: mit Böen statt mittlerem Wind rechnen, motor: {limit kn, after s, kn} oder null, sea: aus prepareSea oder null, night: Prozent der Fahrt unter Segeln in der Nacht,
+     more: so viel Prozent mehr Fahrzeit sind erlaubt, wenn dafür Manöver wegfallen}
      Der Motor läuft, sobald die mögliche Fahrt unter Segeln after Sekunden lang unter limit lag, und geht aus, wenn sie wieder darüber liegt.
      Maßgeblich ist der Kurs entlang des kürzesten Wegs (s.path), sonst lohnten sich Umwege, nur damit der Motor anspringt */
   const makeSailor = (wind, speed, opt = {}) => {
@@ -189,11 +190,12 @@ const Routing = (() => {
       for (let i = 0; i < wind.u.length; i++) top = Math.max(top, g ? g[i] : Math.hypot(wind.u[i], wind.v[i]));
       vmax = Math.max(speed.upTo(top + (sea ? sea.max : 0)), motor ? motor.kn : 0, 1) + (sea ? sea.max : 0);
     }
-    const s = {vmax, end, motor: !!motor || !wind, tack: 0, slow: 0, log: null, path: null, zone: null};
+    const s = {vmax, end, motor: !!motor || !wind, tack: 0, slow: 0, log: null, path: null, zone: null, turns: 0, most: Infinity};   // turns: Manöver der letzten Strecke; most: so viele sind beim Glätten erlaubt
     const slim = (x, y) => s.zone.has(cellKey(Math.floor(x * 100), Math.floor(y * 100)));
     // Zeit nach der Strecke; setzt s.tack (+1 / -1 = Wind von Steuerbord / Backbord, 0 = Motor) und s.slow (Sekunden unter der Grenze)
     s.go = (x1, y1, x2, y2, t, tack, slow) => {
       const dx = x2 - x1, dy = y2 - y1, nm = Math.hypot(dx, dy) * nmPer((y1 + y2) / 2);
+      s.turns = 0;
       if (!wind) { s.tack = 0; return t + nm / vmax * 3600; }
       const course = Math.atan2(dx, dy) / RAD, sin = Math.sin(course * RAD), cos = Math.cos(course * RAD);
       let done = 0, way = course;
@@ -250,8 +252,8 @@ const Routing = (() => {
         const drift = Math.cos(lead * RAD), over = kn ? kn * drift + along : 0;                              // Fahrt über Grund
         if (engine) tack = 0; else {
           const now = a >= 0 ? 1 : -1;
-          if (tack && now !== tack && Math.abs(a) < 175) t += TACK;
-          tack = now;
+          if (tack && now !== tack && Math.abs(a) < 175) { t += TACK; s.turns++; }
+          if (!tack || Math.abs(a) < 175) tack = now;         // genau vor dem Wind zählt der Seitenwechsel erst beim Anluven
           if (weak) left = Math.min(left, motor.after - slow);
         }
         if (over < .05) left = Math.min(left, 900);         // kein Vorankommen: warten
@@ -316,8 +318,10 @@ const Routing = (() => {
     };
   };
   /* leg: {a, b, margin, ends, box, cache, path, rail}; Ergebnis: Punkte oder null.
+     few: {limit, min, max}: nicht die schnellste Route, sondern die mit den wenigsten Manövern (min bis max), die bis limit ankommt.
+     Dazu kommen die Wege nach Manövern geordnet dran, und je Punkt zählt nur, wer mit mehr Manövern auch früher da ist.
      rail: Leitlinie durch Engstellen, für die das Gitter zu grob ist: [{x, y, next: Verbindung zum nächsten Punkt}] */
-  const search = async (leg, sailor, t0, alive, init = {tack: 0, slow: 0}) => {
+  const search = async (leg, sailor, t0, alive, init = {tack: 0, slow: 0}, few = null) => {
     const {a, b, margin, ends, box, cache} = leg;
     const scale = nmPer((a.y + b.y) / 2), len = Math.hypot(b.x - a.x, b.y - a.y);
     const H = Math.min(4, Math.max(.15, len * scale / 60)) / scale;
@@ -326,14 +330,17 @@ const Routing = (() => {
     const cosMin = Math.min(nmPer(box[1]), nmPer(box[3])), h = (x, y) => Math.hypot(b.x - x, b.y - y) * cosMin / sailor.vmax * 3600;
     const RAIL = 2 ** 19, rail = leg.rail || [], link = 3 * H;
     const best = new Map(), open = heap(), GOAL = -1, motorless = !sailor.motor;
-    const start = {i: 0, j: 0, x: a.x, y: a.y, t: t0, tack: init.tack, slow: init.slow, from: null, key: id(0, 0) * 3 + init.tack + 1};
-    best.set(start.key, t0); open.push(t0 + h(a.x, a.y), start);
+    const start = {i: 0, j: 0, x: a.x, y: a.y, t: t0, tack: init.tack, slow: init.slow, turns: 0, from: null, key: id(0, 0) * 3 + init.tack + 1};
+    const wait = new Map();                                 // nur mit few: beste Zeit je Punkt und Manöverzahl, noch nicht abgearbeitet
+    if (!few) best.set(start.key, t0);
+    open.push(t0 + h(a.x, a.y), start);
     let tick = performance.now();
     while (open.size) {
       if (performance.now() - tick > 40) { await pause(); if (!alive()) return null; tick = performance.now(); }
       const n = open.pop();
-      if (n.t > best.get(n.key)) continue;
-      if (n.key === GOAL) { const out = []; for (let p = n; p; p = p.from) out.push({x: p.x, y: p.y}); return out.reverse(); }
+      if (few) { if (best.get(n.key) <= n.t) continue; best.set(n.key, n.t); }
+      else if (n.t > best.get(n.key)) continue;
+      if (n.key === GOAL) { const out = []; for (let p = n; p; p = p.from) out.push({x: p.x, y: p.y}); out.reverse(); out.t = n.t; out.turns = n.turns; return out; }
       const da = Math.hypot(n.x - a.x, n.y - a.y), db = Math.hypot(n.x - b.x, n.y - b.y), nid = id(n.i, n.j);
       const reach = (key, i, j, x, y, ck) => {
         let ok = cache.get(ck);
@@ -345,9 +352,15 @@ const Routing = (() => {
         }
         const t = sailor.go(n.x, n.y, x, y, n.t, n.tack, n.slow);
         if (t === Infinity) return;
-        const k = key === GOAL ? GOAL : key * 3 + sailor.tack + 1, old = best.get(k);
+        const k = key === GOAL ? GOAL : key * 3 + sailor.tack + 1, old = best.get(k), turns = n.turns + sailor.turns;
         if (old !== undefined && old <= t) return;
-        best.set(k, t); open.push(t + (key === GOAL ? 0 : h(x, y)), {i, j, x, y, t, tack: sailor.tack, slow: sailor.slow, from: n, key: k});
+        let f = t + (key === GOAL ? 0 : h(x, y));
+        if (few) {
+          const w = k * 64 + turns;
+          if (f > few.limit || turns > few.max || key === GOAL && turns < few.min || wait.get(w) <= t) return;
+          wait.set(w, t); f += turns * 1e7 - t0;
+        } else best.set(k, t);
+        open.push(f, {i, j, x, y, t, turns, tack: sailor.tack, slow: sailor.slow, from: n, key: k});
       };
       if (db < 5 * H) reach(GOAL, 0, 0, b.x, b.y, nid * 400 + 399);
       for (let k = 0; k < rail.length; k++) {                // auf die Leitlinie, sie entlang oder von ihr herunter
@@ -382,7 +395,8 @@ const Routing = (() => {
   /* Glätten: überflüssige Knicke entfernen und die übrigen verschieben, solange es schneller wird */
   const polish = async (leg, sailor, t0, pts, alive, init) => {
     const {margin, ends} = leg, ok = (p, q) => free(p.x, p.y, q.x, q.y, margin, ends);
-    const run = list => { let t = t0, k = init.tack, w = init.slow; for (let i = 1; i < list.length; i++) { t = sailor.go(list[i - 1].x, list[i - 1].y, list[i].x, list[i].y, t, k, w); if (t === Infinity) return t; k = sailor.tack; w = sailor.slow; } return t; };
+    let turns = 0;
+    const run = list => { let t = t0, k = init.tack, w = init.slow; turns = 0; for (let i = 1; i < list.length; i++) { t = sailor.go(list[i - 1].x, list[i - 1].y, list[i].x, list[i].y, t, k, w); if (t === Infinity) return t; k = sailor.tack; w = sailor.slow; turns += sailor.turns; } return turns > sailor.most ? Infinity : t; };
     let best = run(pts), step = Math.hypot(leg.b.x - leg.a.x, leg.b.y - leg.a.y) / 40;
     const drop = () => { for (let again = true; again;) { again = false; for (let i = 1; i < pts.length - 1; i++) {
       const c = pts.filter((_, k) => k !== i), t = run(c);
@@ -400,7 +414,7 @@ const Routing = (() => {
     }
     sailor.log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0, track: []};
     const t = run(pts), end = {tack: sailor.tack, slow: sailor.slow}, log = sailor.log; sailor.log = null;
-    return {pts, t, end, log};
+    return {pts, t, end, log, turns};
   };
 
   /* ---------- Engstellen ----------
@@ -522,19 +536,42 @@ const Routing = (() => {
     legs.forEach(l => { l.box = [box[0], my(box[1]), box[2], my(box[3])]; });
     return {legs, box, margin: Math.min(...legs.map(l => l.margin))};
   };
-  /* sail: schnellste Route für ein Windmodell. t0 in Unix-Sekunden. null = kommt nicht rechtzeitig an */
-  const sail = async (plan, wind, speed, t0, alive, opt) => {
-    const ship = makeSailor(wind, speed, opt), out = [], log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false}]; let t = t0, state = {tack: 0, slow: 0};
+  /* sail: schnellste Route für ein Windmodell. t0 in Unix-Sekunden. null = kommt nicht rechtzeitig an.
+     Mit opt.more danach die Route mit den wenigsten Manövern, die höchstens um diesen Prozentsatz länger dauert */
+  const sail = async (plan, wind, speed, t0, alive, opt = {}) => {
+    const fast = await sailOnce(plan, wind, speed, t0, alive, opt, 0);
+    if (!fast || !(opt.more > 0)) return fast;
+    const fastest = {turns: fast.turns, end: fast.end}, r = fast.turns ? await sailOnce(plan, wind, speed, t0, alive, opt, opt.more / 100, fast.first) : null;
+    return Object.assign(r && r.turns < fast.turns && r.end <= fast.end + (fast.end - t0) * opt.more / 100 ? r : fast, {fastest});
+  };
+  const sailOnce = async (plan, wind, speed, t0, alive, opt, more, known) => {
+    const ship = makeSailor(wind, speed, opt); let turns = 0, first = known;
+    const out = [], log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false}]; let t = t0, state = {tack: 0, slow: 0};
     for (const leg of plan.legs) {
       ship.path = leg.path; ship.zone = leg.zone || null;
-      const raw = await search(leg, ship, t, alive, state);
-      const fine = raw && await polish(leg, ship, t, raw, alive, state);
-      if (!fine || fine.t === Infinity) return null;
+      let {raw, fine} = known || {}; known = null;          // der erste Abschnitt ist beim zweiten Mal schon gerechnet
+      if (!fine) { raw = await search(leg, ship, t, alive, state); fine = raw && await polish(leg, ship, t, raw, alive, state); }
+      first = first || {raw, fine};
+      if (more && fine && fine.turns) {                     // weniger Manöver, solange die Zeit reicht
+        const room = (fine.t - t) * more;
+        for (let min = 0; min < fine.turns; min++) {
+          // das Gitter ist grob: erst nach dem Glätten zählt die Grenze genau
+          const way = await search(leg, ship, t, alive, state, {limit: raw.t + room + (fine.t - t) * .03, min, max: fine.turns - 1});
+          if (!way) break;
+          ship.most = way.turns;
+          const calm = await polish(leg, ship, t, way, alive, state);
+          if (calm && calm.t <= fine.t + room && calm.turns < fine.turns) { fine = calm; break; }
+          min = way.turns;
+        }
+        ship.most = Infinity;
+      }
+      if (!fine || !(fine.t < Infinity)) return null;
+      turns += fine.turns;
       out.push(...fine.pts.slice(out.length ? 1 : 0)); t = fine.t; state = fine.end;
       log.wind = Math.max(log.wind, fine.log.wind); log.gust = Math.max(log.gust, fine.log.gust); log.motor += fine.log.motor; log.wave = Math.max(log.wave, fine.log.wave); log.lost += fine.log.lost; track.push(...fine.log.track);
     }
     const pts = out.map(p => ({lat: latOf(p.y), lon: p.x}));
-    return {pts, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
+    return {pts, turns, first, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
   };
 
   /* ---------- Wind von Open-Meteo ----------
