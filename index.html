@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Windrouting</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Windrouting">
+<!-- OpenStreetMap verlangt einen Referer beim Kachelabruf -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light;--ink:#12222e;--paper:#fff;--land:#f6e7b8;--sea:#cfe6f1;--route:#b0127b;--line:#cbd5da;--soft:#4c5d68}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:340px minmax(0,1fr);height:100dvh;font:16px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
+aside{overflow-y:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
+h1{font-size:26px;line-height:1.1;margin:0 0 14px}
+h2{font-size:17px;margin:22px 0 6px;overflow-wrap:anywhere}
+p{margin:0 0 12px}
+button,.file,select{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);padding:9px 14px;cursor:pointer}
+.file{display:block;text-align:center;background:var(--ink);color:#fff;font-weight:600}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,button:focus-visible,select:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.row>*{flex:1 1 auto}
+select{width:100%}
+label.check{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
+label.check input{width:22px;height:22px;accent-color:var(--route)}
+#msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--land)}
+#msg.bad{background:#ffdcd6}
+.big{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+ol{list-style:none;margin:8px 0 0;padding:0}
+li button{display:grid;grid-template-columns:auto 1fr;gap:0 12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 0}
+li b{min-width:2ch;color:var(--route)}
+li span{overflow-wrap:anywhere}
+li small{grid-column:2;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--soft);margin-top:20px}
+#map{background:var(--sea);height:100%}
+.tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
+.tag:before{display:none}
+.drop #map{outline:6px solid var(--route);outline-offset:-6px}
+[hidden]{display:none!important}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#map{grid-row:1}aside{padding-top:18px;padding-left:18px}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Windrouting</h1>
+  <label class="file">GPX aus Orca öffnen<input id="file" type="file"></label>
+  <div class="row"><button id="demo" type="button">Beispielroute laden</button></div>
+  <div id="msg" role="status" hidden></div>
+
+  <section id="info" hidden>
+    <div id="pickBox" hidden><h2>Route in der Datei</h2><select id="pick" aria-label="Route auswählen"></select></div>
+    <h2 id="name"></h2>
+    <div class="big" id="dist"></div>
+    <p id="ends"></p>
+    <div class="row">
+      <button id="swap" type="button">Start/Ziel tauschen</button>
+      <button id="fit" type="button">Ganze Route</button>
+      <button id="clear" type="button">Entfernen</button>
+    </div>
+    <h2>Wegpunkte</h2>
+    <ol id="list"></ol>
+  </section>
+
+  <label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label>
+  <p class="note">Schritt 1: Import und Karte. Noch keine Prüfung auf Land, Tiefe oder Wind. Nur zur Planung, nicht zum Navigieren.</p>
+</aside>
+<main id="map" aria-label="Karte"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'windrouting.v1';
+
+/* ---------- Geometrie (Seemeilen, Grad) ---------- */
+const rad = d => d * Math.PI / 180;
+const distNm = (a, b) => {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 2 * 3440.065 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+const bearing = (a, b) => {
+  const dl = rad(b.lon - a.lon);
+  const y = Math.sin(dl) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(dl);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+};
+const deg3 = v => String(Math.round(v) % 360).padStart(3, '0') + '°';
+const num = v => v.toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const coord = p => {
+  const f = (v, w, pos, neg) => {
+    const t = Math.round(Math.abs(v) * 60000);            // Tausendstelminuten
+    return String(Math.floor(t / 60000)).padStart(w, '0') + '° ' +
+      ((t % 60000) / 1000).toFixed(3).padStart(6, '0').replace('.', ',') + "' " + (v < 0 ? neg : pos);
+  };
+  return f(p.lat, 2, 'N', 'S') + '  ' + f(p.lon, 3, 'E', 'W');
+};
+
+/* ---------- GPX lesen ---------- */
+const decode = buf => {
+  const u8 = new Uint8Array(buf);
+  if (u8[0] === 0xFF && u8[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+  if (u8[0] === 0xFE && u8[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+  const head = new TextDecoder('latin1').decode(u8.slice(0, 200));
+  const enc = (head.match(/encoding=["']([\w-]+)["']/i) || [])[1] || 'utf-8';
+  try { return new TextDecoder(/^utf-?16/i.test(enc) ? 'utf-8' : enc).decode(buf); }
+  catch { return new TextDecoder().decode(buf); }
+};
+const parseGpx = text => {
+  const doc = new DOMParser().parseFromString(text.replace(/^\uFEFF/, '').trim(), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length || doc.documentElement.localName !== 'gpx')
+    throw new Error('Das ist keine lesbare GPX-Datei.');
+  const all = (el, tag) => [...el.getElementsByTagNameNS('*', tag)];
+  const nameOf = el => ([...el.children].find(c => c.localName === 'name')?.textContent || '').trim();
+  const points = els => {
+    const out = [];
+    for (const el of els) {
+      const a = el.getAttribute('lat'), o = el.getAttribute('lon');
+      if (!a?.trim() || !o?.trim()) continue;
+      const lat = Number(a), lon = Number(o);
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
+      const last = out[out.length - 1];
+      if (last && last.lat === lat && last.lon === lon) continue;
+      out.push({lat, lon, name: nameOf(el)});
+    }
+    return out;
+  };
+  const found = [];
+  all(doc, 'rte').forEach((r, i) => found.push({name: nameOf(r) || 'Route ' + (i + 1), pts: points(all(r, 'rtept'))}));
+  all(doc, 'trk').forEach((t, i) => found.push({name: nameOf(t) || 'Track ' + (i + 1), pts: points(all(t, 'trkpt'))}));
+  let ok = found.filter(r => r.pts.length > 1);
+  if (!ok.length) {
+    const w = points([...doc.documentElement.children].filter(c => c.localName === 'wpt'));
+    if (w.length > 1) ok = [{name: 'Einzelne Wegpunkte (Reihenfolge der Datei)', pts: w}];
+  }
+  if (!ok.length) throw new Error('In der Datei ist keine Route mit mindestens zwei Punkten.');
+  return ok;
+};
+
+/* ---------- Karte ---------- */
+let state = null;                                          // {routes, index}
+let map = null, layer = null, seamarks = null;
+const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
+if (window.L) {
+  map = L.map('map', {zoomControl: false}).setView([54.6, 10.6], 7);
+  L.control.zoom({position: 'topright', zoomInTitle: 'Vergrößern', zoomOutTitle: 'Verkleinern'}).addTo(map);
+  L.control.scale({imperial: false, position: 'bottomright'}).addTo(map);
+  const base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'}).addTo(map);
+  seamarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', {maxZoom: 18,
+    attribution: '© <a href="https://www.openseamap.org">OpenSeaMap</a>'}).addTo(map);
+  let fails = 0, warned = false;
+  base.on('tileload', () => { fails = 0; if (warned) { warned = false; say(''); } });
+  base.on('tileerror', () => { if (++fails === 6) { warned = true; say('Die Karte lädt nicht. Bitte Internetverbindung prüfen.', true); } });
+  layer = L.featureGroup().addTo(map);
+  new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+} else say('Die Kartenbibliothek konnte nicht geladen werden. Bitte mit Internetverbindung neu öffnen.', true);
+
+const current = () => state && state.routes[state.index];
+const fit = () => map && layer.getLayers().length && map.fitBounds(layer.getBounds(), {padding: [50, 50], maxZoom: 14});
+const tag = (p, text) => {
+  const el = document.createElement('span'); el.textContent = text;
+  L.circleMarker([p.lat, p.lon], {radius: 9, color: '#fff', weight: 3, fillColor: '#b0127b', fillOpacity: 1})
+    .bindTooltip(el, {permanent: true, direction: 'top', offset: [0, -10], className: 'tag'}).addTo(layer);
+};
+const draw = refit => {
+  const r = current();
+  $('info').hidden = !r;
+  layer?.clearLayers();
+  $('list').replaceChildren();
+  if (!r) return;
+  const p = r.pts, end = p.length - 1;
+  let sum = 0;
+  const legs = p.map((q, i) => { if (!i) return null; const d = distNm(p[i - 1], q); sum += d; return {d, b: bearing(p[i - 1], q)}; });
+  $('pickBox').hidden = state.routes.length < 2;
+  $('pick').replaceChildren(...state.routes.map((x, i) => new Option(x.name + ' (' + x.pts.length + ' Punkte)', i, false, i === state.index)));
+  $('name').textContent = r.name;
+  $('dist').textContent = num(sum) + ' sm';
+  $('ends').textContent = p.length + ' Punkte. Luftlinie vom Start zum Ziel: ' + num(distNm(p[0], p[end])) + ' sm, Kurs ' + deg3(bearing(p[0], p[end])) + ' rechtweisend.';
+
+  // Lange Tracks: in der Liste nur die ersten 200 Punkte und das Ziel
+  p.forEach((q, i) => {
+    if (i >= 200 && i !== end) return;
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button';
+    const n = document.createElement('b'), s = document.createElement('span'), m = document.createElement('small');
+    n.textContent = i + 1;
+    s.textContent = (i === 0 ? 'Start' : i === end ? 'Ziel' : 'Wegpunkt') + (q.name ? ': ' + q.name : '');
+    m.append(coord(q));
+    if (legs[i]) m.append(document.createElement('br'), deg3(legs[i].b) + ', ' + num(legs[i].d) + ' sm ab Punkt ' + i);
+    b.append(n, s, m);
+    b.onclick = () => map?.setView([q.lat, q.lon], Math.max(map.getZoom(), 13));
+    li.append(b); $('list').append(li);
+  });
+
+  if (map) {
+    const ll = p.map(q => [q.lat, q.lon]);
+    L.polyline(ll, {color: '#fff', weight: 8, opacity: .85}).addTo(layer);
+    L.polyline(ll, {color: '#b0127b', weight: 4}).addTo(layer);
+    if (p.length <= 300) p.slice(1, -1).forEach(q =>
+      L.circleMarker([q.lat, q.lon], {radius: 5, color: '#b0127b', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(layer));
+    tag(p[0], 'Start'); tag(p[end], 'Ziel');
+    if (refit) fit();
+  }
+};
+const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
+const load = (text, label) => {
+  try {
+    state = {routes: parseGpx(text), index: 0};
+    say(label); draw(true); save();
+  } catch (e) { say(e.message, true); }
+};
+const open = async f => {
+  if (!f) return;
+  try { load(decode(await f.arrayBuffer()), 'Geladen: ' + f.name); }
+  catch { say('Die Datei konnte nicht gelesen werden.', true); }
+};
+
+/* ---------- Bedienung ---------- */
+$('file').onchange = async e => { await open(e.target.files[0]); e.target.value = ''; };
+$('demo').onclick = () => load(`<gpx version="1.1" creator="demo" xmlns="http://www.topografix.com/GPX/1/1"><rte><name>Beispiel: Kieler Förde bis vor Marstal</name>
+<rtept lat="54.4300" lon="10.2100"/><rtept lat="54.5000" lon="10.2800"/><rtept lat="54.7000" lon="10.5000"/><rtept lat="54.8300" lon="10.5700"/></rte></gpx>`,
+  'Beispielroute zum Ausprobieren, nicht zum Nachsegeln.');
+$('pick').onchange = e => { state.index = +e.target.value; draw(true); save(); };
+$('swap').onclick = () => { current().pts.reverse(); draw(false); save(); };
+$('fit').onclick = fit;
+$('clear').onclick = () => { state = null; say(''); draw(); save(); };
+$('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); open(e.dataTransfer.files[0]); });
+
+try {
+  const s = JSON.parse(localStorage.getItem(KEY));
+  if (s?.routes?.[s.index]?.pts?.length > 1) { state = s; draw(true); }
+} catch {}
+}
+</script>
+</body>
+</html>
