@@ -50,6 +50,14 @@ button:disabled{opacity:.3;cursor:default}
 #polar{margin-top:8px;overflow-wrap:anywhere}#polar.bad{color:#c21807}
 dialog{width:min(520px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:12px;padding:22px;color:var(--ink);background:var(--paper)}
 dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-left:20px}dialog li{display:list-item;border:0;margin-bottom:12px}dialog a{color:#1b4fa0;font-weight:600}
+#dep{width:100%;min-height:44px;font:inherit;padding:8px 12px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);-webkit-appearance:none;appearance:none}
+.main{width:100%;margin-top:8px;background:var(--ink);color:#fff;font-weight:600}
+#rmsg{margin:10px 0 0}#rmsg.bad{color:#c21807}
+#results{list-style:none;margin:8px 0 0;padding:0}
+#results li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 8px;border-top:1px solid var(--line);padding:8px 0;font-variant-numeric:tabular-nums}
+#results i{height:5px;border-radius:3px;align-self:center}
+#results small{grid-column:2/4;color:var(--soft);font-size:14px}
+.note a{color:inherit}
 [hidden]{display:none!important}
 @media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#map{grid-row:1}aside{padding-top:18px;padding-left:18px}}
 </style>
@@ -59,6 +67,23 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
   <h1>Windrouting</h1>
   <label class="file">GPX öffnen<input id="file" type="file"></label>
   <div id="msg" role="status" hidden></div>
+
+  <h2>Boot</h2>
+  <div class="row boat">
+    <label class="file light">Polar öffnen<input id="polarFile" type="file"></label>
+    <button id="polarInfo" type="button" aria-label="Info: Woher bekomme ich eine Polar?">i</button>
+  </div>
+  <p id="polar" role="status">Noch keine Polar geladen.</p>
+
+  <section id="routing" hidden>
+    <h2>Windrouting</h2>
+    <label for="dep">Abfahrt</label>
+    <input id="dep" type="datetime-local" autocomplete="off">
+    <button id="go" type="button" class="main">Routing starten</button>
+    <p id="rmsg" role="status" hidden></p>
+    <div class="row" id="offer" hidden><button id="loadWind" type="button">Wind laden</button><button id="useOld" type="button">Mit altem Stand rechnen</button></div>
+    <ul id="results"></ul>
+  </section>
 
   <section id="info" hidden>
     <div id="pickBox" hidden><h2>Route in der Datei</h2><select id="pick" aria-label="Route auswählen"></select></div>
@@ -74,15 +99,8 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
     <ol id="list"></ol>
   </section>
 
-  <h2>Boot</h2>
-  <div class="row boat">
-    <label class="file light">Polar öffnen<input id="polarFile" type="file"></label>
-    <button id="polarInfo" type="button" aria-label="Info: Woher bekomme ich eine Polar?">i</button>
-  </div>
-  <p id="polar" role="status">Noch keine Polar geladen.</p>
-
   <label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label>
-  <p class="note">Noch keine Prüfung auf Land, Tiefe oder Wind. Nur zur Planung, nicht zum Navigieren.</p>
+  <p class="note">Ohne Tiefen, Strömung, Wellen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
 </aside>
 <dialog id="info2" aria-labelledby="info2h">
   <h2 id="info2h">Woher bekomme ich eine Polar?</h2>
@@ -99,6 +117,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
 <main id="map" aria-label="Karte"></main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="routing.js?v=1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -126,89 +145,6 @@ const coord = p => {
       ((t % 60000) / 1000).toFixed(3).padStart(6, '0').replace('.', ',') + "' " + (v < 0 ? neg : pos);
   };
   return f(p.lat, 2, 'N', 'S') + '  ' + f(p.lon, 3, 'E', 'W');
-};
-
-/* ---------- Land ----------
-   checkLand wird erst von der Windroute benutzt, die importierte Route wird nicht geprüft.
-   Kacheln land/<lon>_<lat>.json (1 Grad): Ringe, delta-kodiert in 1e-5 Grad ab Kachelecke.
-   Gerechnet wird in Mercator-Grad, damit die geprüfte Linie genau der gezeichneten entspricht. */
-const my = lat => Math.log(Math.tan(Math.PI / 4 + rad(lat) / 2)) * 180 / Math.PI;
-const latOf = y => (2 * Math.atan(Math.exp(rad(y))) - Math.PI / 2) * 180 / Math.PI;
-const AREAS = [[-19, 27, -13, 30], [5, 34, 31, 47]];
-const covered = (x, y) => AREAS.some(a => x >= a[0] && x < a[2] && y >= a[1] && y < a[3]);
-const CELL = .05, tiles = new Map();
-const tile = (x, y) => {
-  const key = x + '_' + y;
-  if (!tiles.has(key)) {
-    const job = fetch('land/' + key + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(rings => {
-      const edges = [], grid = new Map();
-      for (const g of rings) {
-        const pts = []; let u = 0, v = 0;
-        for (let i = 0; i < g.length; i += 2) { u += g[i]; v += g[i + 1]; pts.push([x + u / 1e5, my(y + v / 1e5)]); }
-        pts.forEach((a, i) => {
-          const b = pts[(i + 1) % pts.length], e = [a[0], a[1], b[0], b[1]];
-          edges.push(e);
-          for (let cx = Math.floor(Math.min(a[0], b[0]) / CELL); cx <= Math.floor(Math.max(a[0], b[0]) / CELL); cx++)
-            for (let cy = Math.floor(Math.min(a[1], b[1]) / CELL); cy <= Math.floor(Math.max(a[1], b[1]) / CELL); cy++) {
-              const k = cx + ',' + cy; grid.has(k) ? grid.get(k).push(e) : grid.set(k, [e]);
-            }
-        });
-      }
-      return {edges, grid};
-    });
-    job.catch(() => tiles.delete(key));                    // beim nächsten Mal neu versuchen
-    tiles.set(key, job);
-  }
-  return tiles.get(key);
-};
-const ptSeg = (px, py, a, b, c, d) => {
-  const ux = c - a, uy = d - b, l = ux * ux + uy * uy;
-  const t = l ? Math.max(0, Math.min(1, ((px - a) * ux + (py - b) * uy) / l)) : 0;
-  return Math.hypot(px - a - t * ux, py - b - t * uy);
-};
-const segSeg = (a, b, c, d, [e, f, g, h]) => {
-  const o = (x1, y1, x2, y2, x3, y3) => (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
-  if (o(a, b, c, d, e, f) * o(a, b, c, d, g, h) < 0 && o(e, f, g, h, a, b) * o(e, f, g, h, c, d) < 0) return 0;
-  return Math.min(ptSeg(a, b, e, f, g, h), ptSeg(c, d, e, f, g, h), ptSeg(e, f, a, b, c, d), ptSeg(g, h, a, b, c, d));
-};
-const inside = (px, py, edges) => {
-  let odd = false;
-  for (const [a, b, c, d] of edges) if ((b > py) !== (d > py) && px < a + (py - b) / (d - b) * (c - a)) odd = !odd;
-  return odd;
-};
-/* Teilt die Route in Stücke bis 0,25 sm. Ergebnis je Stück: 'ok', 'near', 'land' oder 'unknown' */
-const checkLand = async (pts, margin) => {
-  const pieces = [];
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i], ya = my(a.lat), yb = my(b.lat), n = Math.max(1, Math.ceil(distNm(a, b) / .25));
-    for (let k = 0; k < n; k++) {
-      const q = [a.lon + (b.lon - a.lon) * k / n, ya + (yb - ya) * k / n, a.lon + (b.lon - a.lon) * (k + 1) / n, ya + (yb - ya) * (k + 1) / n];
-      const lat = latOf((q[1] + q[3]) / 2), pad = margin / 60 / Math.cos(rad(lat));  // sm in Mercator-Grad
-      const box = [Math.min(q[0], q[2]) - pad, Math.min(q[1], q[3]) - pad, Math.max(q[0], q[2]) + pad, Math.max(q[1], q[3]) + pad];
-      const need = [];
-      for (let x = Math.floor(box[0]); x <= Math.floor(box[2]); x++)
-        for (let y = Math.floor(latOf(box[1])); y <= Math.floor(latOf(box[3])); y++) if (covered(x, y)) need.push([x, y]);
-      const home = [Math.floor((q[0] + q[2]) / 2), Math.floor(lat)];
-      pieces.push({q, box, pad, need, home, known: covered(...home), a: {lat: latOf(q[1]), lon: q[0]}, b: {lat: latOf(q[3]), lon: q[2]}});
-    }
-  }
-  const all = new Map(pieces.flatMap(p => p.known ? [...p.need, p.home] : []).map(t => [t.join('_'), t]));
-  const data = new Map(await Promise.all([...all].map(async ([k, t]) => [k, await tile(...t)])));
-  return pieces.map(p => {
-    let kind = 'unknown';
-    if (p.known) {
-      let best = Infinity;
-      for (const t of p.need) {
-        const {grid} = data.get(t.join('_'));
-        for (let cx = Math.floor(p.box[0] / CELL); cx <= Math.floor(p.box[2] / CELL); cx++)
-          for (let cy = Math.floor(p.box[1] / CELL); cy <= Math.floor(p.box[3] / CELL); cy++)
-            for (const e of grid.get(cx + ',' + cy) || []) best = Math.min(best, segSeg(...p.q, e));
-      }
-      const mid = [(p.q[0] + p.q[2]) / 2, (p.q[1] + p.q[3]) / 2];
-      kind = best === 0 || inside(...mid, data.get(p.home.join('_')).edges) ? 'land' : best < p.pad ? 'near' : 'ok';
-    }
-    return {kind, a: p.a, b: p.b, d: distNm(p.a, p.b)};
-  });
 };
 
 /* ---------- GPX lesen ---------- */
@@ -306,7 +242,7 @@ const parsePolar = (text, name) => {
 /* ---------- Karte ---------- */
 let state = null;                                          // {routes: [{name, pts}], index}
 let undo = [];                                             // Punktlisten vor jedem Löschen
-let map = null, layer = null, seamarks = null;
+let map = null, layer = null, windLayer = null, seamarks = null;
 const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
 if (window.L) {
   map = L.map('map', {zoomControl: false}).setView([54.6, 10.6], 7);
@@ -320,6 +256,7 @@ if (window.L) {
   base.on('tileload', () => { fails = 0; if (warned) { warned = false; say(''); } });
   base.on('tileerror', () => { if (++fails === 6) { warned = true; say('Die Karte lädt nicht. Bitte Internetverbindung prüfen.', true); } });
   layer = L.featureGroup().addTo(map);
+  windLayer = L.featureGroup().addTo(map);
   new ResizeObserver(() => map.invalidateSize()).observe($('map'));
 } else say('Die Kartenbibliothek konnte nicht geladen werden. Bitte mit Internetverbindung neu öffnen.', true);
 
@@ -332,7 +269,8 @@ const tag = (p, text) => {
 };
 const draw = refit => {
   const r = current();
-  $('info').hidden = !r;
+  $('info').hidden = $('routing').hidden = !r;
+  clearRouting();
   layer?.clearLayers();
   if (!r) { $('list').replaceChildren(); return; }
   const aside = document.querySelector('aside'), top = aside.scrollTop;
@@ -375,6 +313,100 @@ const draw = refit => {
     if (refit) fit();
   }
 };
+/* ---------- Windrouting ---------- */
+const MIN_LEG = 3;                                         // sm; dichter liegende Punkte lohnen kein Windrouting
+const HOUR = 3600e3;
+let job = 0, depEdited = false;
+const two = n => String(n).padStart(2, '0');
+const setNow = () => { const d = new Date(); $('dep').value = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' + two(d.getHours()) + ':' + two(d.getMinutes()); };
+const when = t => new Date(t).toLocaleString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'});
+const span = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + two(m % 60) + ' min'; };
+const rsay = (t, bad) => { $('rmsg').textContent = t; $('rmsg').hidden = !t; $('rmsg').className = bad ? 'bad' : ''; };
+const clearRouting = () => { job++; rsay(''); $('offer').hidden = true; $('results').replaceChildren(); $('go').disabled = false; windLayer?.clearLayers(); };
+
+/* Der zuletzt geladene Wind liegt in IndexedDB, damit das Routing auch ohne Netz geht */
+let wind = null;
+const db = (mode, act) => new Promise((ok, no) => {
+  const o = indexedDB.open('windrouting', 1);
+  o.onupgradeneeded = () => o.result.createObjectStore('wind');
+  o.onerror = () => no(o.error);
+  o.onsuccess = () => { const t = o.result.transaction('wind', mode), q = act(t.objectStore('wind')); t.oncomplete = () => { o.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { o.result.close(); no(t.error); }; };
+});
+const storedWind = async () => { if (!wind) try { wind = await db('readonly', s => s.get('last')) || null; } catch {} return wind; };
+
+const getLand = async url => { const r = await fetch(url); if (!r.ok) throw new Error(); return r.json(); };
+const askWind = async url => {
+  let r;
+  try { r = await fetch(url); } catch { throw new Error('Der Wind konnte nicht geladen werden. Bitte Internetverbindung prüfen.'); }
+  const d = await r.json().catch(() => null);
+  if (r.ok && d && !d.error) return d;
+  const why = d?.reason || '';
+  throw new Error(/minut/i.test(why) ? 'Open-Meteo lässt gerade keine weiteren Abfragen zu. Bitte in einer Minute noch einmal versuchen.'
+    : /hour/i.test(why) ? 'Das Stundenlimit von Open-Meteo ist erreicht. Bitte später noch einmal versuchen.'
+    : /dai|day/i.test(why) ? 'Das Tageslimit von Open-Meteo ist erreicht. Bitte morgen noch einmal versuchen.'
+    : 'Open-Meteo meldet einen Fehler' + (why ? ': ' + why : '.'));
+};
+
+const startRouting = async () => {
+  clearRouting();
+  const me = job, alive = () => me === job, pts = current().pts;
+  if (!polar) return rsay('Bitte zuerst oben eine Polar öffnen.', true);
+  const close = pts.slice(1).map((q, i) => [i + 1, Routing.nm(pts[i], q)]).filter(x => x[1] < MIN_LEG);
+  if (close.length) return rsay('Die Wegpunkte liegen zu dicht: Zwischen Punkt ' + close[0][0] + ' und ' + (close[0][0] + 1) + ' sind es nur ' + num(close[0][1]) + ' sm. ' +
+    (pts.length > 2 ? 'Bitte lösche Wegpunkte, bis nur noch Start, Ziel und wenige Zwischenpunkte mit mindestens ' + MIN_LEG + ' sm Abstand übrig sind.' : 'Für ein Windrouting sollten es mindestens ' + MIN_LEG + ' sm sein.'), true);
+  if (!depEdited) setNow();
+  const dep = new Date($('dep').value).getTime();
+  $('go').disabled = true;
+  try {
+    rsay('Suche den Weg übers Wasser …');
+    const plan = await Routing.plan(pts, u => getLand(u).catch(() => { throw new Error('Die Küstendaten konnten nicht geladen werden. Bitte Internetverbindung prüfen.'); }), alive);
+    if (!alive()) return;
+    const old = await storedWind(), b = plan.box, e = 1e-6;
+    if (!alive()) return;
+    const fits = old && old.box[0] <= b[0] + e && old.box[1] <= b[1] + e && old.box[2] >= b[2] - e && old.box[3] >= b[3] - e;
+    const age = fits ? Date.now() - old.fetched : 0;
+    if (fits && age <= HOUR) return await sailAll(plan, dep, me);
+    rsay(fits ? 'Der geladene Wind ist ' + (age < 48 * HOUR ? Math.floor(age / HOUR) + ' Stunden' : Math.floor(age / 24 / HOUR) + ' Tage') .replace(/^1 Stunden/, '1 Stunde') + ' alt (' + when(old.fetched) + ').' : 'Für diesen Ausschnitt ist noch kein Wind geladen.');
+    $('offer').hidden = false; $('useOld').hidden = !fits; $('go').disabled = false;
+    $('useOld').onclick = () => { $('offer').hidden = true; $('go').disabled = true; sailAll(plan, dep, me).catch(fail(me)); };
+    $('loadWind').onclick = async () => {
+      $('offer').hidden = true; $('go').disabled = true; rsay('Lade Wind …');
+      try {
+        const w = await Routing.loadWind(plan.box, askWind);
+        wind = w; await db('readwrite', s => s.put(w, 'last')).catch(() => {});
+        if (alive()) await sailAll(plan, dep, me);
+      } catch (err) { fail(me)(err); if (alive()) $('offer').hidden = false; }
+    };
+  } catch (err) { fail(me)(err); }
+};
+const fail = me => err => { if (me === job) { rsay(err.message, true); $('go').disabled = false; } };
+const sailAll = async (plan, dep, me) => {
+  const alive = () => me === job, speed = Routing.makeSpeed(polar);
+  for (const m of Routing.MODELS) {
+    const w = wind.models[m.id];
+    if (!w) continue;
+    rsay('Rechne ' + m.name + ' …');
+    await new Promise(r => setTimeout(r, 20));
+    const end = (w.t0 + (w.nt - 1) * 3600) * 1000, early = dep < w.t0 * 1000;
+    const res = early || dep >= end ? null : await Routing.sail(plan, w, speed, dep / 1000, alive);
+    if (!alive()) return;
+    const li = document.createElement('li'), dot = document.createElement('i'), n = document.createElement('b'), d = document.createElement('span'), x = document.createElement('small');
+    dot.style.background = m.color; n.textContent = m.name;
+    if (res) {
+      d.textContent = span((res.end - res.start) * 1000); x.textContent = 'Ankunft ' + when(res.end * 1000) + ', ' + num(res.nm) + ' sm';
+      if (map) {
+        const ll = res.pts.map(q => [q.lat, q.lon]);
+        L.polyline(ll, {color: '#fff', weight: 7, opacity: .8, interactive: false}).addTo(windLayer);
+        L.polyline(ll, {color: m.color, weight: 4, className: 'wr', interactive: false}).addTo(windLayer);
+      }
+    } else x.textContent = early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
+    li.append(dot, n, d, x); $('results').append(li);
+  }
+  const notes = ['Wind von ' + when(wind.fetched) + '.'];
+  if (plan.margin < .3) notes.push('Enge Stelle: Dort hält die Route nur ' + (plan.margin ? num(plan.margin) + ' sm Abstand zum Land.' : 'knapp Abstand zum Land.'));
+  rsay(notes.join(' ')); $('go').disabled = false;
+  if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {padding: [50, 50]});
+};
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
 const load = (text, label) => {
   try {
@@ -403,7 +435,7 @@ $('polarFile').onchange = async e => {
   try {
     polar = parsePolar(decode(await f.arrayBuffer()), f.name.replace(/\.[^.]+$/, ''));
     try { localStorage.setItem(POLAR, JSON.stringify(polar)); } catch {}
-    showPolar();
+    clearRouting(); showPolar();
   } catch (err) { showPolar(err.message); }
 };
 $('polarInfo').onclick = () => $('info2').showModal();
@@ -412,6 +444,9 @@ $('info2').onclick = e => { if (e.target === $('info2')) $('info2').close(); };
 $('pick').onchange = e => { state.index = +e.target.value; undo = []; draw(true); save(); };
 $('swap').onclick = () => { [current().pts, ...undo].forEach(a => a.reverse()); draw(false); save(); };
 $('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
+$('dep').onchange = () => { depEdited = !!$('dep').value; if (!depEdited) setNow(); clearRouting(); };
+setNow();
+$('go').onclick = startRouting;
 $('fit').onclick = fit;
 $('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
