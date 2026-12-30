@@ -95,7 +95,7 @@ const Routing = (() => {
   /* ---------- Polar ----------
      Tabelle in 0,5-kn- und 1-Grad-Schritten */
   const TW = 121, TA = 181;
-  const makeSpeed = polar => {
+  const makeSpeed = (polar, percent = 100) => {               // percent: Leistung der Polar, 100 = unverändert
     const {tws, twa, v} = polar, tab = new Float32Array(TW * TA), n = twa.length - 1;
     const at = (row, w) => {                                // über dem höchsten Wind der Tabelle bleibt die Fahrt gleich
       if (w <= tws[0]) return tws[0] ? row[0] * w / tws[0] : row[0];
@@ -107,7 +107,7 @@ const Routing = (() => {
       if (a <= twa[0]) s = twa[0] ? at(v[0], w) * a / twa[0] : at(v[0], w);
       else if (a >= twa[n]) s = at(v[n], w) * (twa[n] > 90 ? Math.cos(twa[n] * RAD) / Math.cos(a * RAD) : 1);  // tiefer: gleiches VMG
       else { let k = 1; while (a > twa[k]) k++; const p = at(v[k - 1], w), q = at(v[k], w); s = p + (q - p) * (a - twa[k - 1]) / (twa[k] - twa[k - 1]); }
-      tab[i * TA + a] = s;
+      tab[i * TA + a] = s * percent / 100;
     }
     const f = (w, a) => {
       const p = Math.min(w * 2, TW - 1.001), i = p | 0, u = p - i, k = Math.min(a | 0, TA - 2), t = a - k, o = i * TA + k;

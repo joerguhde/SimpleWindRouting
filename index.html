@@ -103,6 +103,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
   <div class="motor">
     <label for="bLwl">Wasserlinienlänge</label><span><input id="bLwl" type="number" inputmode="decimal" min="4" max="40" step="0.01" value="11.69"> m</span>
     <label for="bWave">Wellenbremse (100 normal, 0 aus)</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span>
+    <label for="bPerf">Leistung der Polar (100 unverändert)</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span>
   </div>
 
   <h2>Motor</h2>
@@ -166,7 +167,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=5"></script>
+<script src="routing.js?v=6"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -398,13 +399,13 @@ const askWind = async (url, tries = 4) => {
     : 'Open-Meteo meldet einen Fehler' + (why ? ': ' + why : '.'));
 };
 
-const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave'];
+const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave', 'bPerf'];
 const gustMode = () => document.querySelector('[name=mode]:checked').value === 'gust';
 const field = id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '.'));
 const readBoat = () => {
-  const lwl = field('bLwl'), wave = field('bWave');
-  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300)) throw new Error('Bitte Wasserlinienlänge und Wellenbremse prüfen.');
-  return {lwl, wave};
+  const lwl = field('bLwl'), wave = field('bWave'), perf = field('bPerf');
+  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300 && perf >= 30 && perf <= 120)) throw new Error('Bitte die Werte beim Boot prüfen: Wasserlinienlänge, Wellenbremse und Leistung der Polar.');
+  return {lwl, wave, perf};
 };
 /* Motoreinstellung; null = kein Motor (Grenze 0). Wirft bei ungültigen Werten */
 const readMotor = () => {
@@ -578,7 +579,7 @@ const modelInfo = (m, w) => {
   box.append(sum, dl); return box;
 };
 const sailAll = async (plan, dep, me) => {
-  const alive = () => me === job, speed = Routing.makeSpeed(polar), gust = gustMode(), boat = readBoat(), opt = {gust, motor: readMotor(), sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
+  const alive = () => me === job, boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
   for (const m of Routing.MODELS) {
     const w = wind.models[m.id];
     if (!w) continue;
