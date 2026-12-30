@@ -27,7 +27,6 @@ select{width:100%}
 label.check{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
 label.check input{width:22px;height:22px;accent-color:var(--route)}
 #msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--land)}
-#land{margin-top:8px;font-weight:600}#land.bad{color:#c21807}#land.ok{color:#14672f}
 #msg.bad{background:#ffdcd6}
 .big{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .head{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.head h2{margin:0}
@@ -61,9 +60,6 @@ button:disabled{opacity:.3;cursor:default}
     <h2 id="name"></h2>
     <div class="big" id="dist"></div>
     <p id="ends"></p>
-    <label for="margin">Abstand zum Land</label>
-    <select id="margin" autocomplete="off"><option value="0">nur Land selbst</option><option value="0.1">0,1 sm</option><option value="0.3" selected>0,3 sm</option><option value="0.5">0,5 sm</option><option value="1">1 sm</option><option value="2">2 sm</option></select>
-    <p id="land" role="status"></p>
     <div class="row">
       <button id="swap" type="button">Start/Ziel tauschen</button>
       <button id="fit" type="button">Ganze Route</button>
@@ -74,7 +70,7 @@ button:disabled{opacity:.3;cursor:default}
   </section>
 
   <label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label>
-  <p class="note">Landprüfung für Kanaren, Griechenland, Kroatien und Italien. Noch keine Prüfung auf Tiefe oder Wind. Nur zur Planung, nicht zum Navigieren.</p>
+  <p class="note">Noch keine Prüfung auf Land, Tiefe oder Wind. Nur zur Planung, nicht zum Navigieren.</p>
 </aside>
 <main id="map" aria-label="Karte"></main>
 
@@ -109,6 +105,7 @@ const coord = p => {
 };
 
 /* ---------- Land ----------
+   checkLand wird erst von der Windroute benutzt, die importierte Route wird nicht geprüft.
    Kacheln land/<lon>_<lat>.json (1 Grad): Ringe, delta-kodiert in 1e-5 Grad ab Kachelecke.
    Gerechnet wird in Mercator-Grad, damit die geprüfte Linie genau der gezeichneten entspricht. */
 const my = lat => Math.log(Math.tan(Math.PI / 4 + rad(lat) / 2)) * 180 / Math.PI;
@@ -233,7 +230,6 @@ const parseGpx = text => {
 
 /* ---------- Karte ---------- */
 let state = null;                                          // {routes: [{name, pts}], index}
-let run = 0;                                               // laufende Landprüfung
 let undo = [];                                             // Punktlisten vor jedem Löschen
 let map = null, layer = null, seamarks = null;
 const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
@@ -263,7 +259,7 @@ const draw = refit => {
   const r = current();
   $('info').hidden = !r;
   layer?.clearLayers();
-  if (!r) { run++; $('list').replaceChildren(); return; }
+  if (!r) { $('list').replaceChildren(); return; }
   const aside = document.querySelector('aside'), top = aside.scrollTop;
   const p = r.pts, end = p.length - 1;
   let sum = 0;
@@ -303,33 +299,7 @@ const draw = refit => {
     tag(p[0], 'Start'); tag(p[end], 'Ziel');
     if (refit) fit();
   }
-  showLand(p);
 };
-const showLand = async pts => {
-  const me = ++run, out = $('land'), margin = +$('margin').value;   // sm
-  const say = (t, c) => { out.textContent = t; out.className = c; };
-  say('Prüfe Land …', '');
-  let res;
-  try { res = await checkLand(pts, margin); }
-  catch { if (me === run) say('Landdaten konnten nicht geladen werden. Die Route ist nicht geprüft.', 'bad'); return; }
-  if (me !== run) return;
-  const sum = k => res.reduce((t, p) => t + (p.kind === k ? p.d : 0), 0);
-  const has = k => res.some(p => p.kind === k), len = k => sum(k) < .1 ? 'unter 0,1 sm' : num(sum(k)) + ' sm';
-  const parts = [];
-  if (has('land')) parts.push('Über Land: ' + len('land') + '.');
-  if (has('near')) parts.push('Zu nah am Land: ' + len('near') + '.');
-  if (has('unknown')) parts.push('Ohne Landdaten, nicht geprüft: ' + len('unknown') + '.');
-  parts.length ? say(parts.join(' '), 'bad') : say(margin ? 'Überall genug Abstand zum Land.' : 'Die Route berührt kein Land.', 'ok');
-  if (!map) return;
-  let line = null;                                         // zusammenhängende Stücke rot zeichnen
-  for (const p of res) {
-    if (p.kind !== 'land' && p.kind !== 'near') { line = null; continue; }
-    if (line) line.push([p.b.lat, p.b.lon]);
-    else { line = [[p.a.lat, p.a.lon], [p.b.lat, p.b.lon]]; red.push(line); }
-  }
-  red.splice(0).forEach(l => L.polyline(l, {color: '#ff2a00', weight: 7, className: 'red', interactive: false}).addTo(layer));
-};
-const red = [];
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
 const load = (text, label) => {
   try {
@@ -348,7 +318,6 @@ $('file').onchange = async e => { await open(e.target.files[0]); e.target.value 
 $('pick').onchange = e => { state.index = +e.target.value; undo = []; draw(true); save(); };
 $('swap').onclick = () => { [current().pts, ...undo].forEach(a => a.reverse()); draw(false); save(); };
 $('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
-$('margin').onchange = () => draw(false);
 $('fit').onclick = fit;
 $('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
