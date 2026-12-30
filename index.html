@@ -44,7 +44,8 @@ button:disabled{opacity:.3;cursor:default}
 #map{background:var(--sea);height:100%}
 #stage{position:relative;height:100%}
 #timebar{position:absolute;z-index:1000;left:12px;right:12px;bottom:calc(26px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;padding:8px 16px 4px;border-radius:12px;background:var(--paper);box-shadow:0 1px 8px #12222e55}
-#timebar label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-variant-numeric:tabular-nums}
+#timebar .mode{grid-template-columns:repeat(3,1fr);margin:0 0 6px}#timebar .mode label:has(:disabled){opacity:.35}
+#timebar>label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-variant-numeric:tabular-nums}
 #time{width:100%;height:40px;margin:0;accent-color:var(--ink)}
 .barbs{pointer-events:none}
 .tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
@@ -99,6 +100,10 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
     <button id="polarInfo" type="button" aria-label="Info: Woher bekomme ich eine Polar?">i</button>
   </div>
   <p id="polar" role="status">Noch keine Polar geladen.</p>
+  <div class="motor">
+    <label for="bLwl">Wasserlinienlänge</label><span><input id="bLwl" type="number" inputmode="decimal" min="4" max="40" step="0.01" value="11.69"> m</span>
+    <label for="bWave">Wellenbremse (100 normal, 0 aus)</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span>
+  </div>
 
   <h2>Motor</h2>
   <div class="motor">
@@ -135,7 +140,7 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
   </section>
 
   <label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label>
-  <p class="note">Ohne Tiefen, Strömung, Wellen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+  <p class="note">Ohne Tiefen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
 </aside>
 <dialog id="info2" aria-labelledby="info2h">
   <h2 id="info2h">Woher bekomme ich eine Polar?</h2>
@@ -152,13 +157,16 @@ dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-l
 <div id="stage">
   <main id="map" aria-label="Karte"></main>
   <div id="timebar" hidden>
+    <div class="mode" role="radiogroup" aria-label="Auf der Karte zeigen">
+      <label><input type="radio" name="view" value="wind" checked>Wind</label><label><input type="radio" name="view" value="wave">Wellen</label><label><input type="radio" name="view" value="current">Strömung</label>
+    </div>
     <label for="time"><b id="tModel"></b> <span id="tText"></span></label>
     <input id="time" type="range" step="600">
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=4"></script>
+<script src="routing.js?v=5"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -373,26 +381,34 @@ const db = (mode, act) => new Promise((ok, no) => {
   o.onerror = () => no(o.error);
   o.onsuccess = () => { const t = o.result.transaction('wind', mode), q = act(t.objectStore('wind')); t.oncomplete = () => { o.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { o.result.close(); no(t.error); }; };
 });
-const storedWind = async () => { if (!wind) try { wind = await db('readonly', s => s.get('last')) || null; if (wind?.version !== 2) wind = null; } catch {} return wind; };
+const storedWind = async () => { if (!wind) try { wind = await db('readonly', s => s.get('last')) || null; if (wind?.version !== 3) wind = null; } catch {} return wind; };
 
 const getLand = async url => { const r = await fetch(url); if (!r.ok) throw new Error(); return r.json(); };
-const askWind = async url => {
+const askWind = async (url, tries = 4) => {
   let r;
-  try { r = await fetch(url); } catch { throw new Error('Der Wind konnte nicht geladen werden. Bitte Internetverbindung prüfen.'); }
+  const ask = async () => { const x = await fetch(url); if (x.status >= 500) throw new Error(); return x; };
+  try { r = await ask().catch(() => new Promise(ok => setTimeout(ok, 1500)).then(ask)); } catch { throw new Error('Der Wind konnte nicht geladen werden. Bitte Internetverbindung prüfen.'); }
   const d = await r.json().catch(() => null);
   if (r.ok && d && !d.error) return d;
   const why = d?.reason || '';
+  if (/concurrent/i.test(why) && tries) { await new Promise(ok => setTimeout(ok, 1500)); return askWind(url, tries - 1); }
   throw new Error(/minut/i.test(why) ? 'Open-Meteo lässt gerade keine weiteren Abfragen zu. Bitte in einer Minute noch einmal versuchen.'
     : /hour/i.test(why) ? 'Das Stundenlimit von Open-Meteo ist erreicht. Bitte später noch einmal versuchen.'
     : /dai|day/i.test(why) ? 'Das Tageslimit von Open-Meteo ist erreicht. Bitte morgen noch einmal versuchen.'
     : 'Open-Meteo meldet einen Fehler' + (why ? ': ' + why : '.'));
 };
 
-const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed'];
+const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave'];
 const gustMode = () => document.querySelector('[name=mode]:checked').value === 'gust';
+const field = id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '.'));
+const readBoat = () => {
+  const lwl = field('bLwl'), wave = field('bWave');
+  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300)) throw new Error('Bitte Wasserlinienlänge und Wellenbremse prüfen.');
+  return {lwl, wave};
+};
 /* Motoreinstellung; null = kein Motor (Grenze 0). Wirft bei ungültigen Werten */
 const readMotor = () => {
-  const [limit, after, kn] = FIELDS.map(id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '.')));
+  const [limit, after, kn] = ['mLimit', 'mAfter', 'mSpeed'].map(field);
   if (limit === 0) return null;
   if (!(limit > 0 && limit <= 15 && after >= 0 && after <= 600 && kn >= 1 && kn <= 15)) throw new Error('Bitte die Werte beim Motor prüfen.');
   return {limit, after: after * 60, kn};
@@ -404,7 +420,7 @@ const startRouting = async () => {
   const close = pts.slice(1).map((q, i) => [i + 1, Routing.nm(pts[i], q)]).filter(x => x[1] < MIN_LEG);
   if (close.length) return rsay('Die Wegpunkte liegen zu dicht: Zwischen Punkt ' + close[0][0] + ' und ' + (close[0][0] + 1) + ' sind es nur ' + num(close[0][1]) + ' sm. ' +
     (pts.length > 2 ? 'Bitte lösche Wegpunkte, bis nur noch Start, Ziel und wenige Zwischenpunkte mit mindestens ' + MIN_LEG + ' sm Abstand übrig sind.' : 'Für ein Windrouting sollten es mindestens ' + MIN_LEG + ' sm sein.'), true);
-  try { readMotor(); } catch (err) { return rsay(err.message, true); }
+  try { readBoat(); readMotor(); } catch (err) { return rsay(err.message, true); }
   if (!depEdited) setNow();
   const dep = new Date($('dep').value).getTime();
   $('go').disabled = true;
@@ -421,7 +437,7 @@ const startRouting = async () => {
     $('offer').hidden = false; $('useOld').hidden = !fits; $('go').disabled = false;
     $('useOld').onclick = () => { $('offer').hidden = true; $('go').disabled = true; sailAll(plan, dep, me).catch(fail(me)); };
     $('loadWind').onclick = async () => {
-      $('offer').hidden = true; $('go').disabled = true; rsay('Lade Wind …');
+      $('offer').hidden = true; $('go').disabled = true; rsay('Lade Wind, Wellen und Strömung …');
       try {
         const w = await Routing.loadWind(plan.box, askWind);
         wind = w; await db('readwrite', s => s.put(w, 'last')).catch(() => {});
@@ -460,30 +476,66 @@ const barb = (g, x, y, kn, dir, color) => {
   if (kn >= 47.5) g.fill();
   g.restore();
 };
+/* Pfeil in Laufrichtung, darunter die Werte */
+const arrow = (g, x, y, to, len, color, text) => {
+  g.save(); g.translate(x, y); g.lineJoin = g.lineCap = 'round';
+  g.save(); g.rotate(to * Math.PI / 180); g.beginPath();
+  g.moveTo(0, len / 2); g.lineTo(0, -len / 2); g.moveTo(-5, -len / 2 + 7); g.lineTo(0, -len / 2); g.lineTo(5, -len / 2 + 7);
+  g.strokeStyle = '#ffffffd9'; g.lineWidth = 5.5; g.stroke(); g.strokeStyle = color; g.lineWidth = 2.4; g.stroke(); g.restore();
+  g.font = '600 12px -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3.5; g.strokeStyle = '#ffffffe6'; g.fillStyle = color;
+  text.forEach((t, i) => { g.strokeText(t, 0, 28 + i * 13); g.fillText(t, 0, 28 + i * 13); });
+  g.restore();
+};
+/* Farben der Wellenhöhe in m */
+const WAVE = [[0, [205, 236, 245]], [.5, [120, 200, 225]], [1, [90, 185, 130]], [1.5, [245, 215, 80]], [2, [240, 150, 50]], [3, [215, 50, 45]], [5, [120, 30, 110]]];
+const waveColor = h => {
+  let k = 1; while (k < WAVE.length - 1 && h > WAVE[k][0]) k++;
+  const [a, p] = WAVE[k - 1], [b, q] = WAVE[k], f = Math.min(1, (h - a) / (b - a));
+  return p.map((v, i) => v + (q[i] - v) * f);
+};
+let view = 'wind';
 const drawBarbs = () => {
   if (!barbs) return;
-  const s = shown.find(e => e.m.id === barbModel), size = map.getSize(), dpr = window.devicePixelRatio || 1;
-  barbs.style.display = s ? '' : 'none';
-  if (!s) return;
+  const s = shown.find(e => e.m.id === barbModel), sea = shown.length && wind?.marine, size = map.getSize(), dpr = window.devicePixelRatio || 1;
+  const on = view === 'wind' ? s : sea;
+  barbs.style.display = on ? '' : 'none';
+  if (!on) return;
   L.DomUtil.setPosition(barbs, map.containerPointToLayerPoint([0, 0]));
   barbs.width = size.x * dpr; barbs.height = size.y * dpr; barbs.style.width = size.x + 'px'; barbs.style.height = size.y + 'px';
-  const g = barbs.getContext('2d'), gap = 62, off = map.getPixelBounds().min; g.scale(dpr, dpr);
-  // Raster hängt an der Karte, damit die Fahnen beim Verschieben an ihrem Ort bleiben
+  const g = barbs.getContext('2d'), gap = view === 'wind' ? 62 : 84, off = map.getPixelBounds().min; g.scale(dpr, dpr);
+  if (view === 'wave') {                                   // Farbfläche: grob abtasten, weich vergrößern
+    const cell = 8, nx = Math.ceil(size.x / cell), ny = Math.ceil(size.y / cell), small = document.createElement('canvas'), img = new ImageData(nx, ny);
+    const lon = Array.from({length: nx}, (_, i) => map.containerPointToLatLng([(i + .5) * cell, 0]).lng);
+    for (let j = 0; j < ny; j++) {
+      const lat = map.containerPointToLatLng([0, (j + .5) * cell]).lat;
+      for (let i = 0; i < nx; i++) {
+        const h = Routing.waveAt(sea, lat, lon[i], viewTime, true);
+        if (h !== null) img.data.set([...waveColor(h), 150], (j * nx + i) * 4);
+      }
+    }
+    small.width = nx; small.height = ny; small.getContext('2d').putImageData(img, 0, 0);
+    g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, nx * cell, ny * cell);
+  }
+  // Raster hängt an der Karte, damit die Zeichen beim Verschieben an ihrem Ort bleiben
   for (let x = Math.ceil(off.x / gap) * gap - off.x; x < size.x; x += gap) for (let y = Math.ceil(off.y / gap) * gap - off.y; y < size.y; y += gap) {
-    const p = map.containerPointToLatLng([x, y]), w = Routing.windAt(s.w, p.lat, p.lng, viewTime, shownGust);
-    if (w) barb(g, x, y, w.kn, w.dir, s.m.color);
+    const p = map.containerPointToLatLng([x, y]);
+    if (view === 'wind') { const w = Routing.windAt(s.w, p.lat, p.lng, viewTime, shownGust); if (w) barb(g, x, y, w.kn, w.dir, s.m.color); }
+    else if (view === 'wave') { const w = Routing.waveAt(sea, p.lat, p.lng, viewTime); if (w) arrow(g, x, y, w.dir + 180, 26, '#1c2f3d', [num(w.h) + ' m', Math.round(w.period) + ' s']); }
+    else { const c = Routing.currentAt(sea, p.lat, p.lng, viewTime); if (c) arrow(g, x, y, c.dir, 10 + Math.min(24, c.kn * 16), '#0a4f8f', [num(c.kn) + ' kn']); }
   }
 };
 const showTime = () => {
-  const s = shown.find(e => e.m.id === barbModel);
+  const s = shown.find(e => e.m.id === barbModel), sea = wind?.marine;
   $('timebar').hidden = !shown.length;
   if (shown.length) {
+    if (!sea) view = 'wind';
+    document.querySelectorAll('[name=view]').forEach(e => { e.checked = e.value === view; e.disabled = e.value !== 'wind' && !sea; });
     $('time').value = viewTime;
-    const past = s && viewTime > s.w.t0 + (s.w.nt - 1) * 3600;
-    $('tModel').textContent = s ? 'Wind ' + s.m.name + (shownGust ? ', Böen' : '') : '';
+    const src = view === 'wind' ? s?.w : sea, past = src && viewTime > src.t0 + (src.nt - 1) * 3600;
+    $('tModel').textContent = view === 'wave' ? 'Höhe und Periode, Météo-France' : view === 'current' ? 'Strömung, Météo-France' : s ? 'Wind ' + s.m.name + (shownGust ? ', Böen' : '') : '';
     $('tText').textContent = when(viewTime * 1000) + (past ? ' (keine Vorhersage)' : '');
     for (const e of shown) {
-      e.pick.setAttribute('aria-pressed', e === s);
+      e.pick.setAttribute('aria-pressed', e === s && view === 'wind');
       if (!e.boat) continue;
       const k = e.res.track; let i = k.findIndex(q => q.t >= viewTime); if (i < 0) i = k.length - 1;
       const b = k[i], a = k[Math.max(0, i - 1)], f = b.t > a.t ? Math.max(0, Math.min(1, (viewTime - a.t) / (b.t - a.t))) : 1;
@@ -526,7 +578,7 @@ const modelInfo = (m, w) => {
   box.append(sum, dl); return box;
 };
 const sailAll = async (plan, dep, me) => {
-  const alive = () => me === job, speed = Routing.makeSpeed(polar), gust = gustMode(), opt = {gust, motor: readMotor()}, found = [];
+  const alive = () => me === job, speed = Routing.makeSpeed(polar), gust = gustMode(), boat = readBoat(), opt = {gust, motor: readMotor(), sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
   for (const m of Routing.MODELS) {
     const w = wind.models[m.id];
     if (!w) continue;
@@ -538,12 +590,13 @@ const sailAll = async (plan, dep, me) => {
     const li = document.createElement('li'), dot = document.createElement('i'), n = document.createElement('button'), d = document.createElement('span'), x = document.createElement('small');
     let eye = '', boat = null;
     n.type = 'button'; n.className = 'pick'; n.style.setProperty('--c', m.color); n.setAttribute('aria-label', 'Wind von ' + m.name + ' auf der Karte zeigen');
-    n.setAttribute('aria-pressed', false); n.disabled = none; n.onclick = () => { barbModel = m.id; showTime(); };
+    n.setAttribute('aria-pressed', false); n.disabled = none; n.onclick = () => { barbModel = m.id; view = 'wind'; showTime(); };
     dot.style.background = m.color; n.textContent = m.name;
     if (res) {
       d.textContent = span((res.end - res.start) * 1000); 
       const kn = v => Math.round(v) + ' kn';
       x.append('Ankunft ' + when(res.end * 1000), document.createElement('br'), 'Strecke ' + num(res.nm) + ' sm', document.createElement('br'), 'Wind bis ' + kn(res.wind) + (w.g ? ', Böen bis ' + kn(res.gust) : ''));
+      if (wind.marine) x.append(document.createElement('br'), 'Welle bis ' + num(res.wave) + ' m' + (res.lost >= 60 ? ', kostet ' + span(res.lost * 1000).replace(/^0 h /, '') : ''));
       if (res.motor >= 60) x.append(document.createElement('br'), 'Davon unter Motor ' + span(res.motor * 1000));
       if (map) {
         const ll = res.pts.map(q => [q.lat, q.lon]);
@@ -565,9 +618,10 @@ const sailAll = async (plan, dep, me) => {
   }
   last = {plan, dep}; shown = found; shownGust = gust; startTime(dep);
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
+  if (!wind.marine) notes.push('Wellen und Strömung waren nicht verfügbar und fehlen in der Rechnung.');
   if (plan.margin < .3) notes.push('Enge Stelle: Dort hält die Route nur ' + (plan.margin ? num(plan.margin) + ' sm Abstand zum Land.' : 'knapp Abstand zum Land.'));
   rsay(notes.join(' ')); $('go').disabled = false;
-  if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {paddingTopLeft: [50, 50], paddingBottomRight: [50, 130]});
+  if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {paddingTopLeft: [50, 50], paddingBottomRight: [50, 180]});
 };
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
 const load = (text, label) => {
@@ -613,8 +667,9 @@ document.querySelectorAll('[name=mode]').forEach(e => { e.onchange = () => {
   const l = last; clearRouting();
   if (l) { $('go').disabled = true; sailAll(l.plan, l.dep, job).catch(fail(job)); }
 }; });
-try { const m = JSON.parse(localStorage.getItem(MOTOR)); if (m) FIELDS.forEach((id, i) => { $(id).value = m[i]; }); } catch {}
+try { const m = JSON.parse(localStorage.getItem(MOTOR)); if (m) FIELDS.forEach((id, i) => { if (m[i] !== undefined) $(id).value = m[i]; }); } catch {}
 FIELDS.forEach(id => { $(id).onchange = () => { clearRouting(); try { localStorage.setItem(MOTOR, JSON.stringify(FIELDS.map(f => $(f).value))); } catch {} }; });
+document.querySelectorAll('[name=view]').forEach(e => { e.onchange = () => { view = e.value; showTime(); }; });
 $('time').oninput = () => { viewTime = +$('time').value; requestAnimationFrame(showTime); };
 $('go').onclick = startRouting;
 $('fit').onclick = fit;
