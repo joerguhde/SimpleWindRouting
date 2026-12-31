@@ -54,7 +54,7 @@ button:disabled{opacity:.3;cursor:default}
 .barbs{pointer-events:none}
 .sign{overflow:visible;display:block}.sign path,.sign circle{stroke:#fff;stroke-width:2;stroke-linejoin:round}.sign .pit{fill:#fff;stroke-width:1}
 .key{display:flex;flex-wrap:wrap;gap:2px 18px;border-top:1px solid var(--line);padding:5px 0 4px;font-size:15px}
-.key span,.wind span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.key svg{fill:var(--ink)}.key .dash{stroke:var(--ink);stroke-width:3.5;stroke-dasharray:6 4}
+.key span,.wind span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.key svg{fill:var(--ink)}.key .dots{stroke:var(--ink);stroke-width:2.8;stroke-linecap:round;stroke-dasharray:.1 5.4}
 .wind{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 12px;margin:12px 0}.wind canvas{width:52px;height:30px}
 .bft{width:100%;margin:14px 0 20px;border-collapse:collapse;font-variant-numeric:tabular-nums}.bft caption{text-align:left;font-weight:700;padding-bottom:4px}.bft th,.bft td{width:25%;white-space:nowrap;text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}.bft td:nth-child(even){font-weight:700}.bft tr>:nth-child(3){border-left:1px solid var(--line);padding-left:16px}
 .tag{background:var(--route);color:#fff;border:0;font:600 14px/1 -apple-system,system-ui,sans-serif;box-shadow:none}
@@ -89,6 +89,7 @@ dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog:
 #results .pick{grid-column:2;grid-row:1;height:auto;min-height:32px;justify-content:start;padding:0;font-weight:700}
 #results .pick[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:var(--c)}
 #results i{height:5px;border-radius:3px;align-self:center}
+#results small b{color:var(--ink)}
 #results button{grid-column:4;grid-row:1/3;align-self:center;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
 #results svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #results [aria-pressed=true] .off{display:none}
@@ -127,6 +128,8 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <label for="bPerf">Leistung der Polar</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span><button class="q" type="button" data-help="bPerf" aria-label="Info: Leistung der Polar"><i>i</i></button>
     <label for="bNight">Leistung bei Nacht</label><span><input id="bNight" type="number" inputmode="numeric" min="10" max="100" step="5" value="60"> %</span><button class="q" type="button" data-help="bNight" aria-label="Info: Leistung bei Nacht"><i>i</i></button>
     <label for="bMore">Weniger Manöver</label><span><input id="bMore" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="3"> %</span><button class="q" type="button" data-help="bMore" aria-label="Info: Weniger Manöver"><i>i</i></button>
+    <label for="bReef1">1. Reff ab</label><span><input id="bReef1" type="number" inputmode="decimal" min="5" max="60" step="1" value="15"> kn</span><button class="q" type="button" data-help="bReef1" aria-label="Info: 1. Reff ab"><i>i</i></button>
+    <label for="bReef2">2. Reff ab</label><span><input id="bReef2" type="number" inputmode="decimal" min="5" max="60" step="1" value="20"> kn</span><button class="q" type="button" data-help="bReef2" aria-label="Info: 2. Reff ab"><i>i</i></button>
   </div>
 
   <h2>Motor</h2>
@@ -189,7 +192,8 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>Polar öffnen:</b> Die Polar sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben.</li>
     <li><b>Boot einstellen:</b> Trage die Wasserlinienlänge ein. Alle anderen Werte sind vorbelegt, das i erklärt sie.</li>
     <li><b>Routing starten:</b> Wähle die Abfahrt und starte. Fehlt aktueller Wind, erscheint „Wind laden“. Solange sich der Kreis dreht, rechnet die App noch. Lange Strecken können einige Minuten dauern.</li>
-    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Die Routen sind zu Kurven gerundet, wo es keine Zeit kostet und das Land weit genug weg ist. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Der Bug des Boots zeigt in Fahrtrichtung. Ein Kegel auf der Route ist eine Wende, seine Spitze liegt auf dem Wendepunkt. Ein Punkt ist eine Halse. Gestrichelt heißt Motor.</li>
+    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Die Routen sind zu Kurven gerundet, wo es keine Zeit kostet und das Land weit genug weg ist. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Der Bug des Boots zeigt in Fahrtrichtung. Ein Kegel auf der Route ist eine Wende, seine Spitze liegt auf dem Wendepunkt. Ein Punkt ist eine Halse. Dünn gepunktet heißt Motor.</li>
+    <li><b>Reffen:</b> Ein weißer Querstrich auf der Route heißt 1. Reff, zwei dicht hintereinander heißen 2. Reff. Ab welchem Wind, stellst du beim Boot ein. In der Liste steht, wie lange du mit welchem Reff segelst.</li>
   </ol>
   <h2>Windpfeile lesen</h2>
   <p>Das Ende mit den Strichen zeigt, woher der Wind kommt. Die Striche ergeben zusammen die Windstärke, gerundet auf 5 kn. Die Farbe gehört zum Wettermodell. In den Beispielen kommt der Wind von links, also aus Westen.</p>
@@ -245,13 +249,15 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
       <span><svg class="sign" width="14" height="26" viewBox="-9 -18 18 34" aria-hidden="true"><path d="M0-17C5-10 7-3 7 4C7 8 6 12 4.5 15H-4.5C-6 12-7 8-7 4C-7-3-5-10 0-17Z"/><path class="pit" d="M-2.6 4H2.6V11H-2.6Z"/></svg>Boot</span>
       <span><svg class="sign" width="14" height="18" viewBox="-7 -1 14 18" aria-hidden="true"><path d="M0 0 5.8 15A16.1 16.1 0 0 1-5.8 15Z"/></svg>Wende</span>
       <span><svg class="sign" width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="6.5"/></svg>Halse</span>
-      <span><svg width="24" height="4" viewBox="0 0 24 4" aria-hidden="true"><path class="dash" d="M0 2H26"/></svg>Motor</span>
+      <span><svg width="34" height="5" viewBox="0 0 34 5" aria-hidden="true"><path d="M0 0H15.5V5H0ZM18.5 0H34V5H18.5Z"/></svg>1. Reff</span>
+      <span><svg width="34" height="5" viewBox="0 0 34 5" aria-hidden="true"><path d="M0 0H12V5H0ZM15 0H19V5H15ZM22 0H34V5H22Z"/></svg>2. Reff</span>
+      <span><svg width="30" height="4" viewBox="0 0 30 4" aria-hidden="true"><path class="dots" d="M2 2H30"/></svg>Motor</span>
     </div>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=12"></script>
+<script src="routing.js?v=13"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -545,7 +551,7 @@ const askWind = async (url, tries = 4) => {
     : 'Open-Meteo meldet einen Fehler' + (why ? ': ' + why : '.'));
 };
 
-const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave', 'bPerf', 'bNight', 'bMore'];
+const MOTOR = 'windrouting.motor', FIELDS = ['mLimit', 'mAfter', 'mSpeed', 'bLwl', 'bWave', 'bPerf', 'bNight', 'bMore', 'bReef1', 'bReef2'], REEFS = ['bReef1', 'bReef2'];
 const gustMode = () => document.querySelector('[name=mode]:checked').value === 'gust';
 const field = id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '.'));
 const lwlOk = () => { const x = field('bLwl'); return x >= 4 && x <= 40; };
@@ -562,6 +568,11 @@ const readBoat = () => {
   return {lwl, wave, perf, night, more};
 };
 /* Motoreinstellung; null = kein Motor (Grenze 0). Wirft bei ungültigen Werten */
+const readReefs = () => {
+  const [one, two] = REEFS.map(field);
+  if (!(one >= 5 && two <= 60 && one < two)) throw new Error('Bitte die Werte beim Boot prüfen: Das 2. Reff muss bei mehr Wind kommen als das 1. Reff, beide zwischen 5 und 60 kn.');
+  return [one, two];
+};
 const readMotor = () => {
   const [limit, after, kn] = ['mLimit', 'mAfter', 'mSpeed'].map(field);
   if (limit === 0) return null;
@@ -575,7 +586,7 @@ const startRouting = async () => {
   const close = pts.slice(1).map((q, i) => [i + 1, Routing.nm(pts[i], q)]).filter(x => x[1] < MIN_LEG);
   if (close.length) return rsay('Die Wegpunkte liegen zu dicht: Zwischen Punkt ' + close[0][0] + ' und ' + (close[0][0] + 1) + ' sind es nur ' + num(close[0][1]) + ' sm. ' +
     (pts.length > 2 ? 'Bitte lösche Wegpunkte, bis nur noch Start, Ziel und wenige Zwischenpunkte mit mindestens ' + MIN_LEG + ' sm Abstand übrig sind.' : 'Für ein Windrouting sollten es mindestens ' + MIN_LEG + ' sm sein.'), true);
-  try { readBoat(); readMotor(); } catch (err) { return rsay(err.message, true); }
+  try { readBoat(); readReefs(); readMotor(); } catch (err) { return rsay(err.message, true); }
   if (!depEdited) setNow();
   const dep = new Date($('dep').value).getTime();
   $('go').disabled = true;
@@ -756,7 +767,7 @@ const modelInfo = (m, w) => {
 const memo = new Map();
 const sailAll = async (plan, dep, me) => {
   last = {plan, dep};
-  const alive = () => me === job, boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), night: boat.night, more: boat.more, sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
+  const alive = () => me === job, reef = readReefs(), boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), night: boat.night, more: boat.more, sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
   const todo = Routing.MODELS.filter(m => wind.models[m.id]), same = JSON.stringify([plan.legs.map(l => [l.a.x, l.a.y, l.b.x, l.b.y]), dep, wind.fetched, polar, boat, opt.motor, gust]);
   for (const m of todo) {
     const w = wind.models[m.id], key = m.id + same;
@@ -780,18 +791,33 @@ const sailAll = async (plan, dep, me) => {
       const f = res.fastest, less = f && f.turns > res.turns;
       x.append(document.createElement('br'), res.turns + (less ? ' statt ' + f.turns : '') + ' Manöver' + (less ? ', +' + num(Math.max(0, (res.end - res.start) / (f.end - res.start) - 1) * 100) + ' % Zeit' : ''));
       if (wind.marine) x.append(document.createElement('br'), 'Welle bis ' + num(res.wave) + ' m' + (res.lost >= 60 ? ', kostet ' + span(res.lost * 1000).replace(/^0 h /, '') : ''));
+      // Reffs hängen nur an der Anzeige, nicht an der Rechnung
+      const reefed = Routing.reefs(res.track, ...reef);
+      for (const n of [1, 2]) {
+        const t = reefed.reduce((s, r, i) => s + (r === n ? res.track[i].t - res.track[i - 1].t : 0), 0);
+        if (t >= 60) { const e = document.createElement('b'); e.textContent = n + '. Reff ' + span(t * 1000); x.append(document.createElement('br'), e); }
+      }
       if (res.motor >= 60) x.append(document.createElement('br'), 'Davon unter Motor ' + span(res.motor * 1000));
       if (map) {
         const ll = res.pts.map(q => [q.lat, q.lon]);
         const lines = [L.polyline(ll, {color: '#fff', weight: 7, opacity: .8, interactive: false})];
-        // Abschnitte unter Motor gestrichelt
+        // Abschnitte unter Motor dünn gepunktet
         for (let i = 1, seg = null; i < res.track.length; i++) {
           const a = res.track[i - 1], b = res.track[i];
           if (!seg || seg.motor !== b.motor) {
-            seg = {motor: b.motor, line: L.polyline([[a.lat, a.lon]], {color: m.color, weight: 4, interactive: false, className: b.motor ? 'wr mot' : 'wr', ...(b.motor && {dashArray: '9 8', lineCap: 'butt'})})};
+            seg = {motor: b.motor, line: L.polyline([[a.lat, a.lon]], {color: m.color, weight: b.motor ? 2.8 : 4, interactive: false, className: b.motor ? 'wr mot' : 'wr', ...(b.motor && {dashArray: '0.1 5.4', noClip: true})})};
             lines.push(seg.line);
           }
           seg.line.addLatLng([b.lat, b.lon]);
+        }
+        // Reffs als weiße Querstriche, das erste Zeichen gleich am Anfang des Abschnitts
+        for (let i = 1, line = null; i < res.track.length; i++) {
+          const a = res.track[i - 1], b = res.track[i], n = reefed[i];
+          if (n !== (i > 1 ? reefed[i - 1] : 0)) {
+            line = n ? L.polyline([[a.lat, a.lon]], {color: '#fff', weight: 4.6, opacity: 1, interactive: false, noClip: true, lineCap: 'butt', className: 'reef' + n, dashArray: n === 1 ? '2.5 26' : '2.5 3.5 2.5 26', dashOffset: '-7'}) : null;
+            if (line) lines.push(line);
+          }
+          if (line) line.addLatLng([b.lat, b.lon]);
         }
         boat = sign('boat', res.track[0], 0, m.color);
         eye = eyeButton(m, li, L.featureGroup([...lines, ...res.marks.map(q => sign(q.tack ? 'tack' : 'gybe', q, q.dir, m.color)), boat]));
@@ -853,6 +879,11 @@ const HELP = {
   bNight: ['Leistung bei Nacht', 'Wie schnell du nachts segelst, zum Beispiel weil du früher reffst. 100 % heißt so schnell wie am Tag.',
     'Der Wert kommt zur Leistung der Polar dazu: Bei 85 % und 60 % bleiben nachts 51 % der Polar. Als Nacht gilt die Zeit vom Ende der astronomischen Abenddämmerung bis zum Beginn der Morgendämmerung, also wenn die Sonne mehr als 18 Grad unter dem Horizont steht. Die App berechnet das für Ort und Datum.',
     'Auf die Fahrt unter Motor wirkt er nicht. Weil du nachts langsamer segelst, springt der Motor aber eher an.'],
+  bReef1: ['1. Reff ab', 'Ab diesem wahren Wind zeigt die Karte das 1. Reff: ein weißer Querstrich auf der Route. Es zählt der Wind, mit dem du rechnest. Schaltest du auf „Böen“, sind es also die Böen.',
+    'Ausgerefft wird erst, wenn der Wind 2 kn unter die Grenze fällt. Pausen unter 30 Minuten zwischen zwei Reffs bleiben gerefft, sonst würde die Anzeige ständig wechseln.',
+    'Route und Fahrzeit ändern sich dadurch nicht, denn Polaren gehen in der Regel davon aus, dass du passend gerefft hast. Die Anzeige ist eine Planungshilfe: Wann du reffst, entscheidest du an Bord.'],
+  bReef2: ['2. Reff ab', 'Ab diesem wahren Wind zeigt die Karte das 2. Reff: zwei weiße Querstriche dicht hintereinander. Der Wert muss über dem des 1. Reffs liegen.',
+    'Am Wind spürt das Rigg mehr, als hier steht: Bei 15 kn wahrem Wind sind es am Wind etwa 20 kn scheinbarer Wind. Vor dem Wind ist es weniger, dort zeigt die App das Reff eher zu früh.'],
   bMore: ['Weniger Manöver', 'So viel länger darf die Fahrt dauern, wenn dafür Wenden oder Halsen wegfallen. Bei 3 % sind das auf 10 Stunden höchstens 18 Minuten. 0 % nimmt immer die schnellste Route.',
     'Die App sucht zuerst die schnellste Route und dann die mit den wenigsten Manövern, die noch in diesem Rahmen liegt. Im Ergebnis steht zum Beispiel „3 statt 6 Manöver, +2,1 % Zeit“. Jedes Manöver kostet in der Rechnung 60 Sekunden.',
     'Mit diesem Wert rechnet die App länger. Kreuzschläge in Engstellen werden pauschal eingerechnet und nicht mitgezählt.'],
@@ -889,12 +920,13 @@ $('undo').onclick = () => { current().pts = undo.pop(); draw(false); save(); };
 $('dep').onchange = () => { depEdited = !!$('dep').value; if (!depEdited) setNow(); clearRouting(); };
 setNow();
 // Umschalten zwischen mittlerem Wind und Böen: dieselbe Route, neu gerechnet oder aus dem Speicher
-document.querySelectorAll('[name=mode]').forEach(e => { e.onchange = () => {
+const again = () => {
   const l = last; clearRouting();
-  if (l) { $('go').disabled = true; sailAll(l.plan, l.dep, job).catch(fail(job)); }
-}; });
+  if (l) { last = l; $('go').disabled = true; sailAll(l.plan, l.dep, job).catch(fail(job)); }
+};
+document.querySelectorAll('[name=mode]').forEach(e => { e.onchange = again; });
 try { const m = JSON.parse(localStorage.getItem(MOTOR)); if (m) FIELDS.forEach((id, i) => { if (m[i] !== undefined) $(id).value = m[i]; }); } catch {}
-FIELDS.forEach(id => { $(id).onchange = () => { clearRouting(); try { localStorage.setItem(MOTOR, JSON.stringify(FIELDS.map(f => $(f).value))); } catch {} }; });
+FIELDS.forEach(id => { $(id).onchange = () => { REEFS.includes(id) && last ? again() : clearRouting(); try { localStorage.setItem(MOTOR, JSON.stringify(FIELDS.map(f => $(f).value))); } catch {} }; });
 document.querySelectorAll('[name=view]').forEach(e => { e.onchange = () => { view = e.value; showTime(); }; });
 $('time').oninput = () => { viewTime = +$('time').value; requestAnimationFrame(showTime); };
 $('go').onclick = startRouting;

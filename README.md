@@ -46,7 +46,8 @@ Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Ho
 - **Wellen:** Windsee und Dünung bremsen je nach Höhe, Periode, Richtung und Wasserlinienlänge. Das ist eine Näherung.
 - **Engstellen:** Wo das Gitter zu grob ist, legt die App erst einen feinen Weg durchs Fahrwasser. Kreuzen zählt dort pauschal.
 - **Strömung:** schiebt, bremst oder versetzt das Boot. Der Vorhaltewinkel ist eingerechnet. Gezeitenstrom ist enthalten, im 8-km-Raster aber geglättet.
-- **Motor:** geht an, wenn die Fahrt unter Segeln länger als eingestellt unter der Grenze liegt.
+- **Reffs:** Ab einstellbarem wahrem Wind (Standard 15 und 20 kn) zeigt die Route das 1. Reff mit einem und das 2. Reff mit zwei weißen Querstrichen. Ausgerefft wird erst 2 kn darunter, Pausen unter 30 Minuten bleiben gerefft. Das ist nur eine Anzeige, Route und Fahrzeit ändern sich nicht.
+- **Motor:** auf der Karte dünn gepunktet. Er geht an, wenn die Fahrt unter Segeln länger als eingestellt unter der Grenze liegt.
 
 ## Bitte sparsam laden
 

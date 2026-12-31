@@ -268,7 +268,7 @@ const Routing = (() => {
           if (go && wave < 1) l.lost += dt * (1 - over / (still * drift + along));
         }
         t += dt; done += go;
-        if (s.log) s.log.track.push({x: x1 + dx * done / nm, y: y1 + dy * done / nm, t, motor: engine});
+        if (s.log) s.log.track.push({x: x1 + dx * done / nm, y: y1 + dy * done / nm, t, motor: engine, kn: opt.gust ? gust : mean});
         if (s.log) s.was = {a, dir: course};
         if (weak && !engine) slow += dt;
       }
@@ -276,6 +276,24 @@ const Routing = (() => {
       return t > end ? Infinity : t;
     };
     return s;
+  };
+
+  /* Reffstufe 0, 1 oder 2 je Stück der Strecke (Stück i endet bei track[i]). one, two: gerefft wird ab so viel wahrem Wind in kn.
+     Ausgerefft wird erst 2 kn darunter. Pausen unter 30 Minuten zwischen zwei Reffs bleiben gerefft. Unter Motor 0 */
+  const reefs = (track, one, two) => {
+    let now = 0;
+    const out = track.map((q, i) => {
+      if (!i || q.motor) return now = 0;
+      now = q.kn >= two ? 2 : q.kn >= one ? (now === 2 && q.kn >= two - 2 ? 2 : 1) : now === 2 && q.kn >= two - 2 ? 2 : now && q.kn >= one - 2 ? 1 : 0;
+      return now;
+    });
+    for (const level of [2, 1]) for (let i = 1; i < out.length;) {
+      if (out[i] >= level || track[i].motor) { i++; continue; }
+      let k = i; while (k < out.length && out[k] < level && !track[k].motor) k++;
+      if (i > 1 && out[i - 1] >= level && k < out.length && out[k] >= level && track[k - 1].t - track[i - 1].t < 1800) for (let j = i; j < k; j++) out[j] = level;
+      i = k;
+    }
+    return out;
   };
 
   /* Wind an einem Ort: {kn, dir} oder null außerhalb von Ausschnitt und Vorhersage */
@@ -605,7 +623,7 @@ const Routing = (() => {
   };
   const sailOnce = async (plan, wind, speed, t0, alive, opt, more, known) => {
     const ship = makeSailor(wind, speed, opt); let turns = 0, first = known;
-    const out = [], log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false}], marks = []; let t = t0, state = {tack: 0, slow: 0, was: null};
+    const out = [], log = {wind: 0, gust: 0, motor: 0, wave: 0, lost: 0}, track = [{x: plan.legs[0].a.x, y: plan.legs[0].a.y, t: t0, motor: false, kn: 0}], marks = []; let t = t0, state = {tack: 0, slow: 0, was: null};
     for (const leg of plan.legs) {
       ship.path = leg.path; ship.zone = leg.zone || null;
       let {raw, fine} = known || {}; known = null;          // der erste Abschnitt ist beim zweiten Mal schon gerechnet
@@ -630,7 +648,7 @@ const Routing = (() => {
       log.wind = Math.max(log.wind, fine.log.wind); log.gust = Math.max(log.gust, fine.log.gust); log.motor += fine.log.motor; log.wave = Math.max(log.wave, fine.log.wave); log.lost += fine.log.lost; track.push(...fine.log.track); marks.push(...fine.log.marks);
     }
     const pts = out.map(p => ({lat: latOf(p.y), lon: p.x}));
-    return {pts, turns, first, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor})), marks: marks.map(q => ({lat: latOf(q.y), lon: q.x, tack: q.tack, dir: q.dir})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
+    return {pts, turns, first, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor, kn: q.kn})), marks: marks.map(q => ({lat: latOf(q.y), lon: q.x, tack: q.tack, dir: q.dir})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
   };
 
   /* ---------- Wind von Open-Meteo ----------
@@ -760,6 +778,6 @@ const Routing = (() => {
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
     return {version: 3, box, fetched: Date.now(), models, marine: await marine, missing: own.filter(m => !models[m.id]).map(m => m.name)};
   };
-  return {MODELS, modelsFor, plan, sail, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
+  return {MODELS, modelsFor, plan, sail, reefs, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();
 if (typeof module !== 'undefined') module.exports = Routing;
