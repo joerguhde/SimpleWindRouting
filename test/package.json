@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Nur für die Tests, die App braucht das nicht",
+  "dependencies": {"leaflet": "1.9.4", "playwright": "1.63.0"}
+}

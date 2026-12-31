@@ -91,6 +91,8 @@ Für die normale Nutzung ist das nicht nötig: Jeder Browser lädt das Wetter se
 
 Es gibt keinen Build-Schritt. `index.html` ist die Oberfläche, `routing.js` der Rechenkern, `land/` enthält die Küstendaten.
 
+Tests liegen in `test/` und brauchen Node. Einmal dort `npm install` und `npx playwright install chromium`, danach zum Beispiel `node test/test.js`. Die Stufen stehen am Anfang der Datei. Die App lädt den Ordner nicht.
+
 ## Lizenz und Quellen
 
 - Code: [MIT](LICENSE)

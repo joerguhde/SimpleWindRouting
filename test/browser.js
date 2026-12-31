@@ -1,0 +1,88 @@
+// Oberfläche im Browser. Alle Abfragen nach außen werden nachgestellt
+const {chromium} = require('playwright'), fs = require('fs'), path = require('path'), D = require('./daten');
+const ROOT = path.join(__dirname, '..');
+const tile = c => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path fill="${c}" d="M0 0h256v256H0z"/></svg>`;
+const WAIT = 180000, TAP = 10000;                          // Rechnen darf dauern, ein Knopf muss gleich reagieren
+const LEAF = path.dirname(require.resolve('leaflet/package.json')) + '/dist/leaflet.';
+
+module.exports = async (level, shots) => {
+  const bad = [], check = (ok, text) => { if (!ok) bad.push(text); }, browser = await chromium.launch();
+  try {
+    const page = await (await browser.newContext({viewport: {width: 1180, height: 820}, timezoneId: 'Europe/Berlin', locale: 'de-DE'})).newPage(), $ = s => page.locator(s);
+    let models = 1; page.setDefaultTimeout(TAP);
+    page.on('pageerror', e => bad.push('Skriptfehler: ' + e.message));
+    const t0 = Math.floor(Date.now() / 864e5) * 86400, time = Array.from({length: 168}, (_, i) => t0 + i * 3600);
+    await page.route('**/*', r => {
+      const u = new URL(r.request().url()), q = k => u.searchParams.get(k).split(',');
+      if (u.host === 'app') { const f = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname); return fs.existsSync(f) ? r.fulfill({path: f}) : r.fulfill({status: 404}); }
+      const lib = u.pathname.match(/leaflet\.min\.(js|css)$/); if (lib) return r.fulfill({path: LEAF + lib[1]});
+      if (u.host === 'marine-api.open-meteo.com') {
+        const hourly = {time}; for (const k in D.sea) hourly[k] = time.map(() => D.sea[k]);
+        return r.fulfill({json: q('latitude').map(() => ({hourly}))});
+      }
+      if (u.host === 'api.open-meteo.com' && u.pathname === '/v1/forecast') {
+        const lon = q('longitude'), ids = q('models');
+        return r.fulfill({json: q('latitude').map((lat, i) => {
+          const hourly = {time};
+          ids.forEach((m, k) => {
+            const x = time.map((_, t) => k < models ? D.wind(+lat, +lon[i], t, 15 + k, 130 + k * 8) : [null, null]);
+            hourly['wind_speed_10m_' + m] = x.map(a => a[0]); hourly['wind_direction_10m_' + m] = x.map(a => a[1]); hourly['wind_gusts_10m_' + m] = x.map(a => a[0] && a[0] * 1.3);
+          });
+          return {hourly};
+        })});
+      }
+      if (/openstreetmap|openseamap/.test(u.host)) return r.fulfill({body: tile(/seamap/.test(u.host) ? 'none' : '#aad3df'), contentType: 'image/svg+xml'});
+      return r.fulfill({status: 404, json: {}});
+    });
+    const ready = () => page.waitForFunction(() => document.querySelector('#results li') && !document.querySelector('#go').disabled, null, {timeout: WAIT});
+    const text = s => $(s).innerText(), points = () => $('#list li').count(), shot = n => page.screenshot({path: path.join(shots, n + '.png')});
+    const gpx = async pts => page.setInputFiles('#file', {name: 't.gpx', mimeType: '', buffer: Buffer.from('<gpx><rte><name>Test</name>' + pts.map(([a, o]) => `<rtept lat="${a}" lon="${o}"/>`).join('') + '</rte></gpx>')});
+    const route = async (name, n) => { models = n; await gpx(D.routes[name]); await page.click('#go'); await page.click('#loadWind', {timeout: WAIT}); await ready(); check(await $('#results li').count() === n, name + ': nicht ' + n + ' Ergebnisse'); };
+
+    /* Immer: eine kurze Route von der Datei bis zum Ergebnis */
+    await page.goto('http://app/');
+    await page.evaluate(p => localStorage.setItem('windrouting.polar', JSON.stringify(p)), D.polar);
+    await page.reload(); await page.fill('#bLwl', '11.69'); await page.press('#bLwl', 'Tab');
+    await route('Split–Vis', 1);
+    check(/Ankunft/.test(await text('#results')), 'Ergebnis ohne Ankunft');
+    check(await $('.leaflet-signs-pane .boat').count() === 1, 'Kein Boot auf der Karte');
+    check(await $('#timebar').isVisible(), 'Kein Zeitregler');
+    await page.click('#guideOpen'); check(await $('#guide').isVisible(), 'Hilfe öffnet nicht'); await page.click('#guideClose');
+    await shot('ipad');
+    await page.setViewportSize({width: 390, height: 800}); await page.waitForTimeout(300); await shot('handy');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Am Handy breiter als der Bildschirm');
+    await page.setViewportSize({width: 1180, height: 820});
+
+    if (level > 1) {
+      /* Reffs ändern nur die Anzeige */
+      const big = () => $('#results li > span').first().innerText(), before = await big();
+      await page.fill('#bReef1', '6'); await page.press('#bReef1', 'Tab'); await ready();
+      check(/1\. Reff/.test(await text('#results')) && await big() === before, 'Reffwert ändern: Anzeige oder Fahrzeit falsch');
+      /* Böen und zurück, Ansichten, Auge */
+      await page.click('.mode label:has([value=gust])'); await ready(); check(/Gerechnet mit Böen/.test(await text('#rmsg')), 'Böen wirken nicht');
+      await page.click('.mode label:has([value=mean])'); await ready(); check(await big() === before, 'Mittlerer Wind: Ergebnis nach dem Zurückschalten anders');
+      for (const [k, t] of [['wave', 'Höhe'], ['current', 'Strömung'], ['wind', 'Wind']]) { await page.click(`.mode label:has([value=${k}])`); check((await text('#tModel')).startsWith(t), 'Ansicht ' + t + ' fehlt'); }
+      const eye = $('#results button[aria-label^="Route"]').first();
+      await eye.click(); check(await $('.leaflet-signs-pane .boat').count() === 0, 'Auge blendet nicht aus'); await eye.click();
+      for (const b of await $('.q[data-help]').all()) { await b.click(); check((await text('#helpX')).length > 20, 'Info-Knopf ohne Text'); await page.click('#helpClose'); }
+      /* Wegpunkte löschen, verschieben, Rückgängig */
+      await gpx([[43.49, 16.43], [43.3, 16.25], [43.08, 16.21]]); await page.waitForTimeout(500);
+      await $('#list .del').nth(1).click(); check(await points() === 2, 'Löschen geht nicht'); await page.click('#undo'); check(await points() === 3, 'Rückgängig nach Löschen geht nicht');
+      const pos = () => $('#list .pos').nth(1).innerText(), was = await pos(), b = await $('.leaflet-marker-pane .num').first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.move(x + 60, y + 20, {steps: 4}); await page.mouse.up();
+      check(await pos() !== was, 'Verschieben geht nicht'); await page.click('#undo'); check(await pos() === was, 'Rückgängig nach Verschieben geht nicht');
+      /* Neu laden behält die Route, Zurücksetzen löscht alles */
+      await page.reload(); check(await points() === 3, 'Route nach Neuladen weg');
+      const reset = async () => { await page.click('#reset'); await page.waitForTimeout(400); };
+      page.once('dialog', d => d.dismiss()); await reset(); check(await points() === 3, 'Abbrechen setzt trotzdem zurück');
+      page.once('dialog', d => d.accept()); await reset(); check(await page.evaluate(() => localStorage.length) === 0 && await points() === 0, 'Zurücksetzen unvollständig');
+      if (level > 2) {
+        /* Lange Strecke mit allen Modellen */
+        await page.evaluate(p => localStorage.setItem('windrouting.polar', JSON.stringify(p)), D.polar);
+        await page.reload(); await page.fill('#bLwl', '11.69'); await page.press('#bLwl', 'Tab');
+        await route('Çeşme–Istanbul', 3); await shot('lang');
+      }
+    }
+  } catch (e) { bad.push('Abbruch: ' + e.message.split('\n').slice(0, 3).join(' ')); }
+  await browser.close(); return bad;
+};
