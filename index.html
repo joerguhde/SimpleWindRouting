@@ -13,16 +13,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{color-scheme:light;--ink:#12222e;--paper:#fff;--land:#f6e7b8;--sea:#cfe6f1;--route:#b0127b;--line:#cbd5da;--soft:#4c5d68;--todo:#ff9d2e}
+:root{color-scheme:light;--ink:#12222e;--paper:#fff;--land:#f6e7b8;--sea:#cfe6f1;--route:#b0127b;--line:#cbd5da;--soft:#4c5d68;--todo:#ff9d2e;--card:#e9f0f4}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{display:grid;grid-template-columns:340px minmax(0,1fr);height:100dvh;font:16px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
-aside{position:relative;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
+aside{position:relative;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));border-right:1px solid var(--line);scrollbar-width:none}
 h1{font-size:26px;line-height:1.1;margin:0 0 14px}
 h2{font-size:17px;margin:22px 0 6px;overflow-wrap:anywhere}
+h3{font-size:16px;margin:14px 0 6px;overflow-wrap:anywhere}h3.line{border-top:1px solid #b9c8d1;padding-top:12px}
 p{margin:0 0 12px}
 button,.file,select{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);padding:9px 14px;cursor:pointer}
-.file{display:block;text-align:center;background:var(--ink);color:#fff;font-weight:600}
+.file{display:block;text-align:center;font-weight:600}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .file:focus-within,button:focus-visible,select:focus-visible{outline:3px solid var(--route);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.row>*{flex:1 1 auto}
@@ -31,9 +32,26 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:
 label.check input{width:22px;height:22px;accent-color:var(--route)}
 #msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--land)}
 #msg.bad{background:#ffdcd6}
-.big{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
-.head{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.head h2{margin:0}
-ol{list-style:none;margin:8px 0 0;padding:0}
+.big{font-size:32px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:12px;margin-bottom:12px}
+.head{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:8px 12px;border:0;border-radius:12px;background:none;text-align:left}
+.head>span{flex:1}.head b{display:block;font-size:18px;line-height:1.3}.head small{display:flex;font-size:14px;color:#3f515d}.head small:empty,.head[aria-expanded=true] small{display:none}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cut+span{flex:none}
+.nr{flex:none;width:28px;height:28px;border-radius:50%;background:var(--paper);font:700 15px/28px -apple-system,system-ui,sans-serif;text-align:center}.nr:before{content:attr(data-n)}
+.next .nr{background:var(--todo)}.ok .nr,#routing:has(#results li) .nr{background:var(--ink);color:#fff}.ok .nr:before,#routing:has(#results li) .nr:before{content:"✓"}
+.chev{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}[aria-expanded=true] .chev{transform:rotate(180deg)}
+.body{padding:0 12px 12px}.body>.row:first-child{margin-top:0}
+.ready{width:100%;margin-top:12px;font-weight:600}#boat:not(.ok) .ready{display:none}
+.hint{font-size:14px;color:#3f515d;margin:10px 0 0}#routing:not(:has(#results li)) #pickHint{display:none}
+.list{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.list h3{margin:0}
+footer{border-top:2px solid var(--ink);margin-top:20px;padding:10px 4px 0}footer .note{margin:10px 0 0}#reset{width:100%;margin-top:14px;border-color:#a3200d;color:#a3200d}
+#hide,#menu{position:absolute;z-index:1000;display:grid;place-items:center;padding:0;background:var(--paper)}#hide svg,#menu svg{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#hide{left:-1px;top:calc(50% - 32px);width:22px;height:64px;min-height:0;border-color:var(--line);border-left:0;border-radius:0 8px 8px 0;color:var(--soft)}#hide svg{width:16px;height:16px}
+#hide:before{content:"";position:absolute;inset:0 -22px 0 0}
+#menu{left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));width:60px;height:60px;border:0;border-radius:12px;box-shadow:0 1px 8px #12222e55}#menu svg{width:34px;height:34px}
+#menu:after{content:"";position:absolute;right:-5px;top:-5px;width:18px;height:18px;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:var(--todo)}body:has(#results li) #menu:after{display:none}
+.slim{grid-template-columns:minmax(0,1fr)}body:not(.slim) #menu,.slim #hide,.slim aside{display:none}.slim .leaflet-top.leaflet-left{left:calc(74px + env(safe-area-inset-left));top:env(safe-area-inset-top)}
+ol{list-style:none;margin:8px 0 0;padding:0}#list{background:var(--paper);border-radius:8px;padding-left:10px}#list li:first-child{border-top:0}
 li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-top:1px solid var(--line)}
 li button{border:0;border-radius:0;background:none}
 .go{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 6px;text-align:left;padding:6px 0;line-height:1.3}
@@ -62,8 +80,8 @@ button:disabled{opacity:.3;cursor:default}
 .num{background:#fff;border:2px solid var(--route);border-radius:11px;color:var(--ink);font:700 12px/18px -apple-system,system-ui,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
 .drop #map{outline:6px solid var(--route);outline-offset:-6px}
 .light{background:var(--paper);color:var(--ink);border:1px solid var(--ink)}
-.boat #polarInfo{flex:0 0 44px;border-radius:50%;padding:0;font:italic 700 19px/1 Georgia,serif}
-#polar{margin-top:8px;overflow-wrap:anywhere}#polar.bad{color:#c21807}
+.row #polarInfo{flex:0 0 44px;border-radius:50%;padding:0;font:italic 700 19px/1 Georgia,serif}
+#polar{margin:8px 0 0;font-size:14px;color:#3f515d;overflow-wrap:anywhere}#polar.bad{color:#c21807}#polar:empty{display:none}
 dialog{width:min(520px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:12px;padding:22px;color:var(--ink);background:var(--paper)}
 dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-left:20px}dialog li{display:list-item;border:0;margin-bottom:12px}dialog a{color:#1b4fa0;font-weight:600}
 #dep{width:100%;min-height:44px;font:inherit;padding:8px 12px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);-webkit-appearance:none;appearance:none}
@@ -72,10 +90,10 @@ dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog:
 .q{width:36px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
 .q i{width:26px;height:26px;border:1px solid var(--ink);border-radius:50%;font:italic 700 15px/24px Georgia,serif;text-align:center}
 .cap{display:flex;justify-content:space-between;align-items:center}.cap .check{margin:0}
-.cap+.mode{margin-top:0}
-.motor span{display:grid;grid-template-columns:72px 30px;align-items:center;gap:6px}
-.motor input{font:inherit;width:72px;min-height:44px;padding:8px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);text-align:right}
-.mode{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.cap+.mode{margin:0 0 8px}#run>.cap:first-child{margin-top:-8px}
+.motor span{display:grid;grid-template-columns:66px 28px;align-items:center;gap:6px}
+.motor input::-webkit-inner-spin-button{display:none}.motor input{-moz-appearance:textfield;font:inherit;width:66px;min-height:44px;padding:8px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);text-align:right}
+.mode{background:var(--paper);display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
 .mode label{display:grid;place-items:center;min-height:42px;cursor:pointer}
 .mode input{position:absolute;opacity:0}
 .mode label:has(:checked){background:var(--ink);color:#fff}
@@ -85,92 +103,114 @@ dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog:
 #rmsg.busy:before{content:"";flex:none;width:22px;height:22px;box-sizing:border-box;border:3px solid #12222e33;border-top-color:var(--ink);border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 #results{list-style:none;margin:8px 0 0;padding:0}
-#results li{display:grid;grid-template-columns:22px minmax(0,1fr) auto 44px;gap:0 8px;border-top:1px solid var(--line);padding:8px 0;font-variant-numeric:tabular-nums}
-#results .pick{grid-column:2;grid-row:1;height:auto;min-height:32px;justify-content:start;padding:0;font-weight:700}
-#results .pick[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:var(--c)}
-#results i{height:5px;border-radius:3px;align-self:center}
+#results li{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 8px;margin-top:8px;border:0;border-radius:8px;background:var(--paper);padding:10px 6px 4px 10px;font-variant-numeric:tabular-nums}
+#results li>span{grid-column:1/3;font-size:20px;font-weight:700;line-height:1.2}
+#results .pick{grid-column:1;justify-self:start;display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;border:2px solid var(--c);border-radius:22px;background:var(--paper);color:var(--c);font-weight:700;white-space:nowrap}
+#results .pick svg{width:18px;height:18px;stroke-width:2}#results .pick[aria-pressed=true]{background:var(--c);color:#fff}
 #results small b{color:var(--ink)}
-#results button{grid-column:4;grid-row:1/3;align-self:center;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
+#results button{grid-column:2;grid-row:1;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
 #results svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #results [aria-pressed=true] .off{display:none}
 #results .hid>:not(button){opacity:.4}#results .hid .pick{opacity:.6}
-#results details{grid-column:2/5;font-size:14px;color:var(--soft)}
+#results details{grid-column:1/3;font-size:14px;color:var(--soft)}
 #results summary{min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--ink)}
 #results summary::after{content:'▾';margin-left:6px}#results details[open] summary::after{content:'▴'}
 #results summary::-webkit-details-marker{display:none}
 #results dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 6px}
 #results dd{margin:0;color:var(--ink)}
-#results small{grid-column:2/4;color:var(--soft);font-size:14px}
+#results small{grid-column:1/3;color:var(--soft);font-size:14px}
 .note a{color:inherit}
 /* Orange: muss noch ausgefüllt oder gedrückt werden. Der Startknopf wartet, solange Ergebnisse oder das Windangebot da sind */
 label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.todo:enabled{background:var(--todo);border-color:var(--todo);color:var(--ink);font-weight:600}
 .motor input.todo{border-color:var(--todo);box-shadow:0 0 0 2px var(--todo)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.top h1{margin:0}
 [hidden]{display:none!important}
-@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#stage{grid-row:1}aside{padding-top:18px;padding-left:18px}}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#stage{grid-row:1}aside{padding-top:26px;padding-left:12px;border:0}
+.slim{grid-template-rows:minmax(0,1fr)}#hide{left:calc(50% - 32px);top:100%;width:64px;height:22px;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px}#hide svg{transform:rotate(-90deg)}#hide:before{inset:0 0 -8px}}
 </style>
 </head>
 <body>
 <aside>
   <div class="top"><h1>Windrouting</h1><button id="guideOpen" type="button">Hilfe</button></div>
-  <label class="file todo" id="gpxBtn">GPX öffnen<input id="file" type="file"></label>
   <div id="msg" role="status" hidden></div>
 
-  <h2>Boot</h2>
-  <div class="row boat">
-    <label class="file light todo" id="polarBtn">Polar öffnen<input id="polarFile" type="file"></label>
-    <button id="polarInfo" type="button" aria-label="Info: Woher bekomme ich eine Polar?">i</button>
-  </div>
-  <p id="polar" role="status">Noch keine Polar geladen.</p>
-  <div class="motor">
-    <label for="bLwl">Wasserlinienlänge</label><span><input id="bLwl" type="number" inputmode="decimal" min="4" max="40" step="0.01" class="todo"> m</span><button class="q" type="button" data-help="bLwl" aria-label="Info: Wasserlinienlänge"><i>i</i></button>
-    <label for="bWave">Wellenbremse</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span><button class="q" type="button" data-help="bWave" aria-label="Info: Wellenbremse"><i>i</i></button>
-    <label for="bPerf">Leistung der Polar</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span><button class="q" type="button" data-help="bPerf" aria-label="Info: Leistung der Polar"><i>i</i></button>
-    <label for="bNight">Leistung bei Nacht</label><span><input id="bNight" type="number" inputmode="numeric" min="10" max="100" step="5" value="60"> %</span><button class="q" type="button" data-help="bNight" aria-label="Info: Leistung bei Nacht"><i>i</i></button>
-    <label for="bMore">Weniger Manöver</label><span><input id="bMore" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="3"> %</span><button class="q" type="button" data-help="bMore" aria-label="Info: Weniger Manöver"><i>i</i></button>
-    <label for="bReef1">1. Reff ab</label><span><input id="bReef1" type="number" inputmode="decimal" min="5" max="60" step="1" value="15"> kn</span><button class="q" type="button" data-help="bReef1" aria-label="Info: 1. Reff ab"><i>i</i></button>
-    <label for="bReef2">2. Reff ab</label><span><input id="bReef2" type="number" inputmode="decimal" min="5" max="60" step="1" value="20"> kn</span><button class="q" type="button" data-help="bReef2" aria-label="Info: 2. Reff ab"><i>i</i></button>
-  </div>
-
-  <h2>Motor</h2>
-  <div class="motor">
-    <label for="mLimit">Motor an unter</label><span><input id="mLimit" type="number" inputmode="decimal" min="0" max="15" step="0.1" value="3"> kn</span><button class="q" type="button" data-help="mLimit" aria-label="Info: Motor an unter"><i>i</i></button>
-    <label for="mAfter">Motor an nach</label><span><input id="mAfter" type="number" inputmode="numeric" min="0" max="600" step="1" value="30"> min</span><button class="q" type="button" data-help="mAfter" aria-label="Info: Motor an nach"><i>i</i></button>
-    <label for="mSpeed">Fahrt unter Motor</label><span><input id="mSpeed" type="number" inputmode="decimal" min="1" max="15" step="0.1" value="6"> kn</span><button class="q" type="button" data-help="mSpeed" aria-label="Info: Fahrt unter Motor"><i>i</i></button>
-  </div>
-
-  <section id="routing" hidden>
-    <h2>Windrouting</h2>
-    <div class="cap"><label for="dep">Abfahrt</label><button class="q" type="button" data-help="dep" aria-label="Info: Abfahrt"><i>i</i></button></div>
-    <input id="dep" type="datetime-local" autocomplete="off">
-    <div class="cap"><span>Rechnen mit</span><button class="q" type="button" data-help="mode" aria-label="Info: Rechnen mit"><i>i</i></button></div>
-    <div class="mode" role="radiogroup" aria-label="Rechnen mit">
-      <label><input type="radio" name="mode" value="mean" checked>Mittlerer Wind</label><label><input type="radio" name="mode" value="gust">Böen</label>
+  <section class="card" id="boat">
+    <button class="head" type="button" aria-expanded="true" aria-controls="boatBody"><i class="nr" data-n="1"></i><span><b>Boot</b><small id="boatShort"></small></span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7 10 13 16 7"/></svg></button>
+    <div class="body" id="boatBody">
+      <div class="row boat">
+        <label class="file light todo" id="polarBtn"><span>Polar laden</span><input id="polarFile" type="file"></label>
+        <button id="polarInfo" type="button" aria-label="Info: Woher bekomme ich eine Polar?">i</button>
+      </div>
+      <p id="polar" role="status"></p>
+      <div id="boatSet" hidden>
+        <h3>Segeln</h3>
+        <div class="motor">
+      <label for="bLwl">Wasserlinienlänge</label><span><input id="bLwl" type="number" inputmode="decimal" min="4" max="40" step="0.01" class="todo"> m</span><button class="q" type="button" data-help="bLwl" aria-label="Info: Wasserlinienlänge"><i>i</i></button>
+      <label for="bWave">Wellenbremse</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span><button class="q" type="button" data-help="bWave" aria-label="Info: Wellenbremse"><i>i</i></button>
+      <label for="bPerf">Leistung der Polar</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span><button class="q" type="button" data-help="bPerf" aria-label="Info: Leistung der Polar"><i>i</i></button>
+      <label for="bNight">Leistung bei Nacht</label><span><input id="bNight" type="number" inputmode="numeric" min="10" max="100" step="5" value="60"> %</span><button class="q" type="button" data-help="bNight" aria-label="Info: Leistung bei Nacht"><i>i</i></button>
+        </div>
+        <h3 class="line">Motor</h3>
+        <div class="motor">
+      <label for="mLimit">Motor an unter</label><span><input id="mLimit" type="number" inputmode="decimal" min="0" max="15" step="0.1" value="3"> kn</span><button class="q" type="button" data-help="mLimit" aria-label="Info: Motor an unter"><i>i</i></button>
+      <label for="mAfter">Motor an nach</label><span><input id="mAfter" type="number" inputmode="numeric" min="0" max="600" step="1" value="30"> min</span><button class="q" type="button" data-help="mAfter" aria-label="Info: Motor an nach"><i>i</i></button>
+      <label for="mSpeed">Fahrt unter Motor</label><span><input id="mSpeed" type="number" inputmode="decimal" min="1" max="15" step="0.1" value="6"> kn</span><button class="q" type="button" data-help="mSpeed" aria-label="Info: Fahrt unter Motor"><i>i</i></button>
+        </div>
+        <button class="ready" type="button">Fertig</button>
+      </div>
     </div>
-    <button id="go" type="button" class="main">Routing starten</button>
-    <p id="rmsg" role="status" hidden></p>
-    <div class="row" id="offer" hidden><button id="loadWind" type="button">Wind laden</button><button id="useOld" type="button">Mit altem Stand rechnen</button></div>
-    <ul id="results"></ul>
   </section>
 
-  <section id="info" hidden>
-    <div id="pickBox" hidden><h2>Route in der Datei</h2><select id="pick" aria-label="Route auswählen"></select></div>
-    <h2 id="name"></h2>
-    <div class="big" id="dist"></div>
-    <p id="ends"></p>
-    <div class="row">
-      <button id="swap" type="button">Start/Ziel tauschen</button>
-      <button id="fit" type="button">Ganze Route</button>
-      <button id="clear" type="button">Route schließen</button>
+  <section class="card" id="track">
+    <button class="head" type="button" aria-expanded="true" aria-controls="trackBody"><i class="nr" data-n="2"></i><span><b>Track</b><small id="trackShort"></small></span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7 10 13 16 7"/></svg></button>
+    <div class="body" id="trackBody">
+      <label class="file light todo" id="gpxBtn"><span>GPX importieren</span><input id="file" type="file"></label>
+      <div id="info" hidden>
+        <div id="pickBox" hidden><h3>Route in der Datei</h3><select id="pick" aria-label="Route auswählen"></select></div>
+        <h3 id="name"></h3>
+        <div class="big" id="dist"></div>
+        <p id="ends"></p>
+        <div class="row">
+          <button id="swap" type="button">Umkehren</button>
+          <button id="fit" type="button">Ganz zeigen</button>
+          <button id="clear" type="button">Track entfernen</button>
+        </div>
+        <div class="list"><h3>Wegpunkte</h3><button id="undo" type="button">Rückgängig</button></div>
+        <ol id="list"></ol>
+        <p class="hint">Zum Verschieben einen Punkt auf der Karte lange drücken, dann ziehen.</p>
+        <button class="ready" type="button">Fertig</button>
+      </div>
     </div>
-    <div class="head"><h2>Wegpunkte</h2><button id="undo" type="button">Rückgängig</button></div>
-    <ol id="list"></ol>
   </section>
 
-  <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
-  <p class="note">Ohne Tiefen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
-  <p class="note"><a href="kontakt.html">Kontakt, Datenschutz und Rechtliches</a></p>
-  <button id="reset" type="button">Alles zurücksetzen</button>
+  <section class="card" id="routing">
+    <div class="head"><i class="nr" data-n="3"></i><span><b>Windrouting</b><small id="missing"></small></span></div>
+    <div class="body" id="run" hidden>
+      <div class="cap"><label for="dep">Abfahrt</label><button class="q" type="button" data-help="dep" aria-label="Info: Abfahrt"><i>i</i></button></div>
+      <input id="dep" type="datetime-local" autocomplete="off">
+      <div class="cap"><span>Rechnen mit</span><button class="q" type="button" data-help="mode" aria-label="Info: Rechnen mit"><i>i</i></button></div>
+      <div class="mode" role="radiogroup" aria-label="Rechnen mit">
+        <label><input type="radio" name="mode" value="mean" checked>Mittlerer Wind</label><label><input type="radio" name="mode" value="gust">Böen</label>
+      </div>
+      <div class="motor">
+      <label for="bMore">Weniger Manöver</label><span><input id="bMore" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="3"> %</span><button class="q" type="button" data-help="bMore" aria-label="Info: Weniger Manöver"><i>i</i></button>
+      <label for="bReef1">1. Reff ab</label><span><input id="bReef1" type="number" inputmode="decimal" min="5" max="60" step="1" value="15"> kn</span><button class="q" type="button" data-help="bReef1" aria-label="Info: 1. Reff ab"><i>i</i></button>
+      <label for="bReef2">2. Reff ab</label><span><input id="bReef2" type="number" inputmode="decimal" min="5" max="60" step="1" value="20"> kn</span><button class="q" type="button" data-help="bReef2" aria-label="Info: 2. Reff ab"><i>i</i></button>
+      </div>
+      <button id="go" type="button" class="main">Routing starten</button>
+      <p id="rmsg" role="status" hidden></p>
+      <div class="row" id="offer" hidden><button id="loadWind" type="button">Wind laden</button><button id="useOld" type="button">Mit altem Stand rechnen</button></div>
+      <p class="hint" id="pickHint">Modell antippen: Die Karte zeigt seinen Wind.</p>
+      <ul id="results"></ul>
+    </div>
+  </section>
+
+  <footer>
+    <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
+    <p class="note">Ohne Tiefen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+    <p class="note"><a href="kontakt.html">Kontakt, Datenschutz und Rechtliches</a></p>
+    <button id="reset" type="button">Alles zurücksetzen</button>
+  </footer>
 </aside>
 <dialog id="info2" aria-labelledby="info2h">
   <h2 id="info2h">Woher bekomme ich eine Polar?</h2>
@@ -188,13 +228,13 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <h2 id="guideT" tabindex="-1" autofocus>So geht es</h2>
   <p>Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für dein Segelboot. Orange heißt: Das fehlt noch oder ist als Nächstes dran.</p>
   <ol>
-    <li><b>GPX öffnen:</b> Lade eine Route mit Start und Ziel, zum Beispiel aus Orca exportiert. Weniger Wegpunkte sind besser, denn die App fährt jeden an. Die Nummern auf der Karte entsprechen der Liste, dort löschst du Überflüssige mit ×. Liegen Punkte dicht, zoome hinein, um alle Nummern zu sehen. Zum Verschieben hältst du den Finger etwa eine halbe Sekunde auf einen Punkt, bis er orange wird, und ziehst ihn dann. Das Ergebnis wird dabei zurückgesetzt, „Rückgängig“ macht es ungeschehen. Deine GPX-Datei bleibt unverändert. Zwischen zwei Punkten müssen mindestens 3 sm liegen.</li>
-    <li><b>Polar öffnen:</b> Die Polar sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben.</li>
-    <li><b>Boot einstellen:</b> Trage die Wasserlinienlänge ein. Alle anderen Werte sind vorbelegt, das i erklärt sie.</li>
-    <li><b>Routing starten:</b> Wähle die Abfahrt und starte. Fehlt aktueller Wind, erscheint „Wind laden“. Solange sich der Kreis dreht, rechnet die App noch. Lange Strecken können einige Minuten dauern.</li>
-    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Die Routen sind zu Kurven gerundet, wo es keine Zeit kostet und das Land weit genug weg ist. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Der Bug des Boots zeigt in Fahrtrichtung. Ein Kegel auf der Route ist eine Wende, seine Spitze liegt auf dem Wendepunkt. Ein Punkt ist eine Halse. Dünn gepunktet heißt Motor.</li>
-    <li><b>Reffen:</b> Ein weißer Querstrich auf der Route heißt 1. Reff, zwei dicht hintereinander heißen 2. Reff. Ab welchem Wind, stellst du beim Boot ein. In der Liste steht, wie lange du mit welchem Reff segelst.</li>
+    <li><b>Boot:</b> Lade zuerst eine Polar. Sie sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben. Dann erscheinen die Werte für Segeln und Motor. Trage die Wasserlinienlänge ein, alle anderen sind vorbelegt.</li>
+    <li><b>Track:</b> Importiere eine GPX-Datei mit Start und Ziel, zum Beispiel aus Orca. Weniger Wegpunkte sind besser, denn die App fährt jeden an. Die Nummern auf der Karte entsprechen der Liste, dort löschst du Überflüssige mit ×. Liegen Punkte dicht, zoome hinein, um alle Nummern zu sehen. Zum Verschieben hältst du den Finger etwa eine halbe Sekunde auf einen Punkt, bis er orange wird, und ziehst ihn dann. Das Ergebnis wird dabei zurückgesetzt, „Rückgängig“ macht es ungeschehen. Deine GPX-Datei bleibt unverändert. Zwischen zwei Punkten müssen mindestens 3 sm liegen.</li>
+    <li><b>Windrouting:</b> Wähle die Abfahrt und starte. Hier stellst du auch „Weniger Manöver“ und die Reffs ein. Fehlt aktueller Wind, erscheint „Wind laden“. Solange sich der Kreis dreht, rechnet die App noch. Lange Strecken können einige Minuten dauern.</li>
+    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Die Routen sind zu Kurven gerundet, wo es keine Zeit kostet und das Land weit genug weg ist. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Tippst du auf den farbigen Namen eines Modells, zeigt die Karte seinen Wind. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Der Bug des Boots zeigt in Fahrtrichtung. Ein Kegel auf der Route ist eine Wende, seine Spitze liegt auf dem Wendepunkt. Ein Punkt ist eine Halse. Dünn gepunktet heißt Motor.</li>
+    <li><b>Reffen:</b> Ein weißer Querstrich auf der Route heißt 1. Reff, zwei dicht hintereinander heißen 2. Reff. Ab welchem Wind, stellst du beim Windrouting ein. In der Liste steht, wie lange du mit welchem Reff segelst.</li>
   </ol>
+  <p><b>Mehr Platz:</b> Boot und Track klappst du mit „Fertig“ oder einem Tipp auf die Kopfzeile zu und wieder auf. Der Doppelpfeil am Rand blendet die ganze Leiste aus, das Menü-Symbol auf der Karte holt sie zurück. Ein oranger Punkt daran heißt: Es gibt noch kein Ergebnis.</p>
   <h2>Windpfeile lesen</h2>
   <p>Das Ende mit den Strichen zeigt, woher der Wind kommt. Die Striche ergeben zusammen die Windstärke, gerundet auf 5 kn. Die Farbe gehört zum Wettermodell. In den Beispielen kommt der Wind von links, also aus Westen.</p>
   <div class="wind"><span><canvas data-kn="0"></canvas>unter 2,5 kn</span><span><canvas data-kn="5"></canvas>5 kn</span><span><canvas data-kn="10"></canvas>10 kn</span><span><canvas data-kn="15"></canvas>15 kn</span><span><canvas data-kn="25"></canvas>25 kn</span><span><canvas data-kn="50"></canvas>50 kn</span></div>
@@ -226,7 +266,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>„Wegpunkte liegen zu dicht“:</b> Lösche Wegpunkte, bis alle mindestens 3 sm auseinanderliegen.</li>
     <li><b>Polar wird nicht gelesen:</b> Es muss eine Texttabelle sein (.pol, .csv oder .txt), kein PDF oder Excel.</li>
     <li><b>Neu anfangen:</b> „Alles zurücksetzen“ ganz unten in der Leiste löscht Route, Polar, Einstellungen und Wind von deinem Gerät.</li>
-    <li><b>App vom Home-Bildschirm:</b> Dort musst du Route und Polar eventuell noch einmal öffnen, weil sie getrennt vom Browser speichert.</li>
+    <li><b>App vom Home-Bildschirm:</b> Dort musst du Route und Polar eventuell noch einmal laden, weil sie getrennt vom Browser speichert.</li>
   </ul>
   <h2>Bitte sparsam laden</h2>
   <p>Die Wetterdaten kommen kostenlos von Open-Meteo, auf den Kanaren zusätzlich vom spanischen Wetterdienst AEMET. Erlaubt sind 10.000 Abfragen am Tag je Internetanschluss, einmal Laden braucht bis zu 570. Das reicht für rund 17 Ladungen am Tag, und im Bord- oder Hafen-WLAN teilen sich alle dieses Kontingent. Geladener Wind bleibt gespeichert. Nach einer Stunde fragt die App, ob du neu laden willst, oft reicht der alte Stand.</p>
@@ -239,6 +279,8 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </dialog>
 <div id="stage">
   <main id="map" aria-label="Karte"></main>
+  <button id="hide" type="button" aria-label="Leiste einklappen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 4 12 11 19M20 5 13 12 20 19"/></svg></button>
+  <button id="menu" type="button" aria-label="Leiste ausklappen"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 7H22M4 13H22M4 19H22"/></svg></button>
   <div id="timebar" hidden>
     <div class="mode" role="radiogroup" aria-label="Auf der Karte zeigen">
       <label><input type="radio" name="view" value="wind" checked>Wind</label><label><input type="radio" name="view" value="wave">Wellen</label><label><input type="radio" name="view" value="current">Strömung</label>
@@ -423,7 +465,7 @@ const thin = () => {
 map?.on('zoomend', thin);
 const draw = refit => {
   const r = current();
-  $('info').hidden = $('routing').hidden = !r;
+  $('info').hidden = !r;
   clearRouting();
   layer?.clearLayers(); lines = []; dots = [];
   if (!r) { $('list').replaceChildren(); return; }
@@ -524,7 +566,7 @@ const setNow = () => { const d = new Date(); $('dep').value = d.getFullYear() + 
 const when = t => new Date(t).toLocaleString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'});
 const span = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + two(m % 60) + ' min'; };
 const rsay = (t, bad) => { $('rmsg').textContent = t; $('rmsg').hidden = !t; $('rmsg').className = bad ? 'bad' : t.endsWith('…') ? 'busy' : ''; };   // „…“ am Ende: es wird noch gerechnet oder geladen
-const clearRouting = () => { job++; last = null; rsay(''); $('offer').hidden = true; $('results').replaceChildren(); $('go').disabled = false; windLayer?.clearLayers(); shown = []; showTime(); mark(); };
+const clearRouting = () => { job++; last = null; rsay(''); $('offer').hidden = true; $('results').replaceChildren(); $('go').disabled = false; $('go').textContent = 'Routing starten'; windLayer?.clearLayers(); shown = []; showTime(); mark(); };
 
 /* Der zuletzt geladene Wind liegt in IndexedDB, damit das Routing auch ohne Netz geht */
 let wind = null;
@@ -557,32 +599,44 @@ const field = id => $(id).value === '' ? NaN : Number($(id).value.replace(',', '
 const lwlOk = () => { const x = field('bLwl'); return x >= 4 && x <= 40; };
 /* Was fehlt noch zum Start? Fehlendes wird orange */
 const mark = () => {
-  const miss = {gpxBtn: !state, polarBtn: !polar, bLwl: !lwlOk()};
+  const miss = {polarBtn: !polar, bLwl: !lwlOk(), gpxBtn: !state}, open = Object.keys(miss).filter(id => miss[id]), r = current(), boat = polar && lwlOk();
   for (const id in miss) $(id).classList.toggle('todo', miss[id]);
-  $('go').classList.toggle('todo', !Object.values(miss).some(Boolean));
+  $('go').classList.toggle('todo', !open.length);
+  for (const [id, ok] of [['boat', boat], ['track', r]]) { $(id).classList.toggle('ok', !!ok); $(id).classList.toggle('next', !ok); }
+  $('routing').classList.toggle('next', !open.length);
+  $('polarBtn').firstChild.textContent = polar ? 'Andere Polar laden' : 'Polar laden'; $('gpxBtn').firstChild.textContent = r ? 'Andere GPX importieren' : 'GPX importieren';
+  $('boatSet').hidden = !polar; $('run').hidden = !!open.length;
+  // Kurzfassung in der zugeklappten Kopfzeile
+  const brief = (id, name, rest) => { const a = document.createElement('span'), b = document.createElement('span'); a.className = 'cut'; a.textContent = name; b.textContent = rest; $(id).replaceChildren(a, b); };
+  boat ? brief('boatShort', polar.name, '\u00a0· ' + String(field('bLwl')).replace('.', ',') + ' m') : brief('boatShort', polar ? 'Wasserlinienlänge fehlt' : 'Polar fehlt', '');
+  r ? brief('trackShort', r.name, '\u00a0· ' + num(r.pts.slice(1).reduce((d, q, i) => d + distNm(r.pts[i], q), 0)) + ' sm') : brief('trackShort', 'GPX fehlt', '');
+  $('missing').textContent = open.length ? 'Es fehlt noch: ' + open.map(id => ({polarBtn: 'Polar', bLwl: 'Wasserlinienlänge', gpxBtn: 'GPX'})[id]).join(', ') + '.' : '';
 };
+/* Boot und Track auf- und zuklappen */
+const fold = (id, open) => { $(id + 'Body').hidden = !open; $(id).querySelector('.head').setAttribute('aria-expanded', open); };
 const readBoat = () => {
   if ($('bLwl').value === '') throw new Error('Bitte oben beim Boot die Wasserlinienlänge eintragen.');
   const lwl = field('bLwl'), wave = field('bWave'), perf = field('bPerf'), night = field('bNight'), more = field('bMore');
-  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300 && perf >= 30 && perf <= 120 && night >= 10 && night <= 100 && more >= 0 && more <= 20)) throw new Error('Bitte die Werte beim Boot prüfen: Wasserlinienlänge, Wellenbremse, Leistung der Polar, Leistung bei Nacht und Weniger Manöver.');
+  if (!(lwl >= 4 && lwl <= 40 && wave >= 0 && wave <= 300 && perf >= 30 && perf <= 120 && night >= 10 && night <= 100)) { fold('boat', true); throw new Error('Bitte die Werte beim Boot prüfen: Wasserlinienlänge, Wellenbremse, Leistung der Polar und Leistung bei Nacht.'); }
+  if (!(more >= 0 && more <= 20)) throw new Error('Bitte „Weniger Manöver“ prüfen: 0 bis 20 %.');
   return {lwl, wave, perf, night, more};
 };
 /* Motoreinstellung; null = kein Motor (Grenze 0). Wirft bei ungültigen Werten */
 const readReefs = () => {
   const [one, two] = REEFS.map(field);
-  if (!(one >= 5 && two <= 60 && one < two)) throw new Error('Bitte die Werte beim Boot prüfen: Das 2. Reff muss bei mehr Wind kommen als das 1. Reff, beide zwischen 5 und 60 kn.');
+  if (!(one >= 5 && two <= 60 && one < two)) throw new Error('Bitte die Reffs prüfen: Das 2. Reff muss bei mehr Wind kommen als das 1. Reff, beide zwischen 5 und 60 kn.');
   return [one, two];
 };
 const readMotor = () => {
   const [limit, after, kn] = ['mLimit', 'mAfter', 'mSpeed'].map(field);
   if (limit === 0) return null;
-  if (!(limit > 0 && limit <= 15 && after >= 0 && after <= 600 && kn >= 1 && kn <= 15)) throw new Error('Bitte die Werte beim Motor prüfen.');
+  if (!(limit > 0 && limit <= 15 && after >= 0 && after <= 600 && kn >= 1 && kn <= 15)) { fold('boat', true); throw new Error('Bitte beim Boot die Werte für den Motor prüfen.'); }
   return {limit, after: after * 60, kn};
 };
 const startRouting = async () => {
   clearRouting();
   const me = job, alive = () => me === job, pts = current().pts;
-  if (!polar) return rsay('Bitte zuerst oben eine Polar öffnen.', true);
+  if (!polar) return rsay('Bitte zuerst oben eine Polar laden.', true);
   const close = pts.slice(1).map((q, i) => [i + 1, Routing.nm(pts[i], q)]).filter(x => x[1] < MIN_LEG);
   if (close.length) return rsay('Die Wegpunkte liegen zu dicht: Zwischen Punkt ' + close[0][0] + ' und ' + (close[0][0] + 1) + ' sind es nur ' + num(close[0][1]) + ' sm. ' +
     (pts.length > 2 ? 'Bitte lösche Wegpunkte, bis nur noch Start, Ziel und wenige Zwischenpunkte mit mindestens ' + MIN_LEG + ' sm Abstand übrig sind.' : 'Für ein Windrouting sollten es mindestens ' + MIN_LEG + ' sm sein.'), true);
@@ -779,11 +833,11 @@ const sailAll = async (plan, dep, me) => {
     const none = gust && !w.g, res = none || early || dep >= end ? null : memo.get(key) || await Routing.sail(plan, w, speed, dep / 1000, alive, opt);
     if (!alive()) return;
     if (res) { delete res.first; memo.set(key, res); if (memo.size > 40) memo.delete(memo.keys().next().value); }
-    const li = document.createElement('li'), dot = document.createElement('i'), n = document.createElement('button'), d = document.createElement('span'), x = document.createElement('small');
+    const li = document.createElement('li'), n = document.createElement('button'), d = document.createElement('span'), x = document.createElement('small');
     let eye = '', boat = null;
     n.type = 'button'; n.className = 'pick'; n.style.setProperty('--c', m.color); n.setAttribute('aria-label', 'Wind von ' + m.name + ' auf der Karte zeigen');
     n.setAttribute('aria-pressed', false); n.disabled = none; n.onclick = () => { barbModel = m.id; view = 'wind'; showTime(); };
-    dot.style.background = m.color; n.textContent = m.name;
+    n.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 16 12 4 16.5 5.5M10 6.8 13 7.8"/></svg>'; n.append(m.name);
     if (res) {
       d.textContent = span((res.end - res.start) * 1000); 
       const kn = v => Math.round(v) + ' kn';
@@ -823,7 +877,7 @@ const sailAll = async (plan, dep, me) => {
         eye = eyeButton(m, li, L.featureGroup([...lines, ...res.marks.map(q => sign(q.tack ? 'tack' : 'gybe', q, q.dir, m.color)), boat]));
       }
     } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
-    li.append(dot, n, d, x, eye, modelInfo(m, w)); $('results').append(li); found.push({m, w, res, boat, pick: n});
+    li.append(n, d, x, eye, modelInfo(m, w)); $('results').append(li); found.push({m, w, res, boat, pick: n});
   }
   shown = found; shownGust = gust; startTime(dep);
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
@@ -833,19 +887,19 @@ const sailAll = async (plan, dep, me) => {
   if (plan.legs.some(l => l.path.some(p => { const lat = Routing.latOf(p.y); return lat > 45.5 && p.x < 9.1 && !(lat > 57.5 && p.x > 3) || lat > 36 && p.x < -5.6; })))
     notes.push('Achtung, Gezeiten: Die App kennt kein Watt und keine Wassertiefen. Die Route kann über Flächen führen, die bei Ebbe trockenfallen.');
   if (plan.margin < .3) notes.push('Enge Stelle: Dort hält die Route nur ' + (plan.margin ? num(plan.margin) + ' sm Abstand zum Land.' : 'knapp Abstand zum Land.'));
-  rsay(notes.join(' ')); $('go').disabled = false;
+  rsay(notes.join(' ')); $('go').disabled = false; $('go').textContent = 'Neu rechnen';
   if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {paddingTopLeft: [50, 50], paddingBottomRight: [50, 210]});
 };
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
-const load = (text, label) => {
+const load = text => {
   try {
     state = {routes: parseGpx(text), index: 0}; undo = [];
-    say(label); draw(true); save();
+    say(''); fold('track', true); draw(true); save();
   } catch (e) { say(e.message, true); }
 };
 const open = async f => {
   if (!f) return;
-  try { load(decode(await f.arrayBuffer()), 'Geladen: ' + f.name); }
+  try { load(decode(await f.arrayBuffer())); }
   catch { say('Die Datei konnte nicht gelesen werden.', true); }
 };
 
@@ -856,7 +910,7 @@ let polar = null;
 const showPolar = err => {
   $('polar').className = err ? 'bad' : '';
   const has = polar && polar.name + ': Wind bis ' + num(polar.tws[polar.tws.length - 1]).replace(',0', '') + ' kn, Fahrt bis ' + num(Math.max(...polar.v.flat())) + ' kn';
-  $('polar').textContent = err ? err + (polar ? ' Es gilt weiter ' + polar.name + '.' : '') : has || 'Noch keine Polar geladen.';
+  $('polar').textContent = err ? err + (polar ? ' Es gilt weiter ' + polar.name + '.' : '') : has || '';
   mark();
 };
 $('polarFile').onchange = async e => {
@@ -888,7 +942,7 @@ const HELP = {
     'Die App sucht zuerst die schnellste Route und dann die mit den wenigsten Manövern, die noch in diesem Rahmen liegt. Im Ergebnis steht zum Beispiel „3 statt 6 Manöver, +2,1 % Zeit“. Jedes Manöver kostet in der Rechnung 60 Sekunden.',
     'Mit diesem Wert rechnet die App länger. Kreuzschläge in Engstellen werden pauschal eingerechnet und nicht mitgezählt.'],
   mLimit: ['Motor an unter', 'Liegt die Fahrt unter Segeln unter diesem Wert, rechnet die App nach der eingestellten Wartezeit mit Motor. 0 kn schaltet den Motor ganz aus.',
-    'Es zählt die Fahrt durchs Wasser in Richtung des nächsten Wegpunkts, nach Abzug von Leistung, Nacht und Wellen. Ist sie wieder höher, segelt das Boot weiter. Motorstrecken sind auf der Karte gestrichelt.'],
+    'Es zählt die Fahrt durchs Wasser in Richtung des nächsten Wegpunkts, nach Abzug von Leistung, Nacht und Wellen. Ist sie wieder höher, segelt das Boot weiter. Motorstrecken sind auf der Karte dünn gepunktet.'],
   mAfter: ['Motor an nach', 'So lange muss die Fahrt unter Segeln unter der Grenze liegen, bevor der Motor angeht. Bis dahin segelt das Boot langsam weiter.',
     'Bei 0 min geht der Motor sofort an. Ein hoher Wert bedeutet mehr Segeln, aber bei Flaute eine spätere Ankunft.'],
   mSpeed: ['Fahrt unter Motor', 'Marschfahrt durchs Wasser, wenn der Motor läuft.',
@@ -906,6 +960,12 @@ document.querySelectorAll('.q').forEach(b => b.onclick = () => {
   $('help').showModal();
 });
 $('bLwl').oninput = mark;
+for (const id of ['boat', 'track']) {
+  $(id).querySelector('.head').onclick = () => fold(id, $(id + 'Body').hidden);
+  $(id).querySelector('.ready').onclick = () => { fold(id, false); $(id).scrollIntoView({block: 'nearest'}); $(id).querySelector('.head').focus({preventScroll: true}); };
+}
+const slim = on => { document.body.classList.toggle('slim', on); $(on ? 'menu' : 'hide').focus(); };
+$('hide').onclick = () => slim(true); $('menu').onclick = () => slim(false);
 $('guideOpen').onclick = () => { $('guide').showModal(); $('guide').scrollTop = 0; };
 $('guideClose').onclick = () => $('guide').close();
 $('guide').onclick = e => { if (e.target === $('guide')) $('guide').close(); };
@@ -952,6 +1012,8 @@ try {
   if (s?.routes?.[s.index]?.pts?.length > 1) { state = s; draw(true); }
 } catch {}
 mark();
+// Was vom letzten Besuch gespeichert ist, startet zugeklappt
+fold('boat', !(polar && lwlOk())); fold('track', !state);
 }
 </script>
 </body>

@@ -41,14 +41,26 @@ module.exports = async (level, shots) => {
 
     /* Immer: eine kurze Route von der Datei bis zum Ergebnis */
     await page.goto('http://app/');
+    const todo = () => page.evaluate(() => [...document.querySelectorAll('.todo')].filter(e => e.checkVisibility()).map(e => e.id).join()), seen = s => $(s).isVisible();
+    check(await todo() === 'polarBtn,gpxBtn' && !await seen('#boatSet') && !await seen('#run'), 'Leerer Start: orange ist ' + await todo());
+    await shot('leer');
     await page.evaluate(p => localStorage.setItem('windrouting.polar', JSON.stringify(p)), D.polar);
-    await page.reload(); await page.fill('#bLwl', '11.69'); await page.press('#bLwl', 'Tab');
+    await page.reload();
+    check(await todo() === 'bLwl,gpxBtn' && /Wasserlinienlänge, GPX/.test(await text('#missing')), 'Wasserlinie fehlt: orange ist ' + await todo());
+    await page.fill('#bLwl', '11.69'); await page.press('#bLwl', 'Tab'); await shot('boot');
+    await page.click('#boat .ready'); check(!await seen('#bLwl') && /11,69 m/.test(await text('#boatShort')), 'Boot klappt nicht zu');
     await route('Split–Vis', 1);
+    check(await seen('#list'), 'Track nach dem Import nicht offen'); await $('#track').evaluate(e => e.scrollIntoView()); await shot('track');
+    await page.click('#track .ready'); check(!await seen('#list') && /sm/.test(await text('#trackShort')), 'Track klappt nicht zu');
     check(/Ankunft/.test(await text('#results')), 'Ergebnis ohne Ankunft');
     check(await $('.leaflet-signs-pane .boat').count() === 1, 'Kein Boot auf der Karte');
     check(await $('#timebar').isVisible(), 'Kein Zeitregler');
     await page.click('#guideOpen'); check(await $('#guide').isVisible(), 'Hilfe öffnet nicht'); await page.click('#guideClose');
     await shot('ipad');
+    const wide = () => page.evaluate(() => document.querySelector('#map').clientWidth), narrow = await wide();
+    await page.click('#hide'); await page.waitForTimeout(300); check(!await seen('aside') && !await seen('#hide') && await seen('#menu') && await wide() > narrow, 'Leiste klappt nicht ein'); await shot('eingeklappt');
+    await page.click('#menu'); check(await seen('aside') && !await seen('#menu'), 'Leiste kommt nicht zurück');
+    await page.setViewportSize({width: 798, height: 1020}); await page.waitForTimeout(300); await shot('hochformat');
     await page.setViewportSize({width: 390, height: 800}); await page.waitForTimeout(300); await shot('handy');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Am Handy breiter als der Bildschirm');
     await page.setViewportSize({width: 1180, height: 820});
@@ -64,6 +76,7 @@ module.exports = async (level, shots) => {
       for (const [k, t] of [['wave', 'Höhe'], ['current', 'Strömung'], ['wind', 'Wind']]) { await page.click(`.mode label:has([value=${k}])`); check((await text('#tModel')).startsWith(t), 'Ansicht ' + t + ' fehlt'); }
       const eye = $('#results button[aria-label^="Route"]').first();
       await eye.click(); check(await $('.leaflet-signs-pane .boat').count() === 0, 'Auge blendet nicht aus'); await eye.click();
+      await page.click('#boat .head'); check(await seen('#bLwl'), 'Boot klappt nicht auf');
       for (const b of await $('.q[data-help]').all()) { await b.click(); check((await text('#helpX')).length > 20, 'Info-Knopf ohne Text'); await page.click('#helpClose'); }
       /* Wegpunkte löschen, verschieben, Rückgängig */
       await gpx([[43.49, 16.43], [43.3, 16.25], [43.08, 16.21]]); await page.waitForTimeout(500);
@@ -72,7 +85,7 @@ module.exports = async (level, shots) => {
       await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.move(x + 60, y + 20, {steps: 4}); await page.mouse.up();
       check(await pos() !== was, 'Verschieben geht nicht'); await page.click('#undo'); check(await pos() === was, 'Rückgängig nach Verschieben geht nicht');
       /* Neu laden behält die Route, Zurücksetzen löscht alles */
-      await page.reload(); check(await points() === 3, 'Route nach Neuladen weg');
+      await page.reload(); check(await points() === 3, 'Route nach Neuladen weg'); check(!await seen('#bLwl') && !await seen('#list') && await seen('#go'), 'Gespeichertes startet nicht zugeklappt');
       const reset = async () => { await page.click('#reset'); await page.waitForTimeout(400); };
       page.once('dialog', d => d.dismiss()); await reset(); check(await points() === 3, 'Abbrechen setzt trotzdem zurück');
       page.once('dialog', d => d.accept()); await reset(); check(await page.evaluate(() => localStorage.length) === 0 && await points() === 0, 'Zurücksetzen unvollständig');
