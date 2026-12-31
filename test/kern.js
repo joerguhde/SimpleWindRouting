@@ -50,6 +50,22 @@ module.exports = async (full, renew) => {
       if (w && Math.abs(w.kn - b.kn) > 1) { bad.push(key + ': Wind der Route ' + b.kn.toFixed(1) + ' kn, Windfahne ' + w.kn.toFixed(1) + ' kn'); break; }
     }
   }
+  /* Verkehrstrennung und Sperrzonen: auf der Strecke Split–Vis liegen zwei Einbahnwege quer und eine Sperrzone im Weg */
+  const zone = s => ({p: [[1618000, 4312000, 12000, 0, 0, 5000, -12000, 0, 0, -5000]], n: 'Probe', s}), pts = D.routes['Split–Vis'].map(([lat, lon]) => ({lat, lon})), day = 864e5, both = {tss: true, stop: true};
+  const rules = (list, on = both) => R.makeRules({...D.zones, stop: list}, on, T0 * 1000, T0 * 1000 + 7 * day), count = r => r ? r.stop.length : 0;
+  if (count(rules([zone([1201, 115])])) !== 1 || count(rules([zone([401, 710])])) !== 0 || count(rules([zone()], {tss: true})) !== 0 || rules([zone()], {}) !== null) bad.push('Zonen: Zeitraum oder Haken falsch');
+  const hits = p => p.some((b, i) => { if (!i) return false; const a = p[i - 1]; for (let k = 0; k <= 50; k++) { const y = a.lat + (b.lat - a.lat) * k / 50, x = a.lon + (b.lon - a.lon) * k / 50; if (x > 16.18 && x < 16.3 && y > 43.12 && y < 43.17) return true; } return false; });
+  const skew = p => Math.max(0, ...p.slice(1).map((b, i) => { const a = p[i], y = (a.lat + b.lat) / 2, x = (a.lon + b.lon) / 2; return y > 43.2 && y < 43.42 && x > 16.1 && x < 16.4 ? Math.atan2(Math.abs(b.lon - a.lon) * Math.cos(y * RAD), Math.abs(b.lat - a.lat)) / RAD : 0; }));
+  for (const [kn, dir, sail] of [[14, 130, {}], [14, 200, {motor: {limit: 3, after: 1800, kn: 6}}], [4, 120, {motor: {limit: 3, after: 1800, kn: 6}}]]) {
+    const plan = await R.plan(pts, get, on, rules([zone()])), r = await R.sail(plan, makeWind(plan.box, kn, dir), speed, T0 + 1800, on, {more: 3, ...sail}), key = 'Zonen ' + dir + '/' + kn;
+    if (!r) { bad.push(key + ': keine Route'); continue; }
+    if (hits(r.pts)) bad.push(key + ': Route durch die Sperrzone');
+    if (skew(r.pts) > 10.5 || r.cross.some(c => c.off > 10)) bad.push(key + ': quert ' + skew(r.pts).toFixed(1) + '° schief');
+    if (skew(r.pts) && !r.cross.length) bad.push(key + ': Querung nicht gemeldet');
+  }
+  const free = await R.plan(pts, get, on), inner = await R.plan([pts[0], {lat: 43.14, lon: 16.24}], get, on, rules([zone()]));
+  if (!hits(free.legs[0].path.map(q => ({lat: R.latOf(q.y), lon: q.x})))) bad.push('Zonen: Probe liegt nicht im Weg');
+  if (inner.within.length !== 1 || inner.within[0].at !== 1) bad.push('Zonen: Wegpunkt in der Sperrzone nicht gemeldet');
   if (renew) { fs.writeFileSync(FILE, '{\n' + Object.entries(now).map(([k, x]) => '  ' + JSON.stringify(k) + ': ' + JSON.stringify(x)).join(',\n') + '\n}\n'); return bad; }
   const old = JSON.parse(fs.readFileSync(FILE));
   for (const k in now) if (JSON.stringify(old[k]) !== JSON.stringify(now[k])) bad.push(k + ': bisher ' + JSON.stringify(old[k]) + ', jetzt ' + JSON.stringify(now[k]));

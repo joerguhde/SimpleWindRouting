@@ -6,7 +6,7 @@ Simple wind routing web app in addition to a navigation app like Orca or Navioni
 
 Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Die App läuft im Browser, ist für das iPad gemacht und braucht kein Konto.
 
-> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse, Sperrgebiete und Verkehrstrennungsgebiete berücksichtigt das Routing nicht. Prüfe jede Route auf einer Seekarte.
+> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse und Verkehrsregeln berücksichtigt das Routing nicht. Verkehrstrennungsgebiete und Sperrzonen beachtet es auf Wunsch (Beta), aber nach nicht amtlichen Daten. Prüfe jede Route auf einer Seekarte.
 
 ![Drei Routen von Paros nach Lavrio](bild.png)
 
@@ -83,10 +83,13 @@ In einer eigenen Kopie muss die Adresse der Datei in `routing.js` (Eintrag `aeme
 
 ## Verkehrstrennung und Sperrzonen (Beta)
 
-Zwei Haken unten in der Leiste blenden Verkehrstrennungsgebiete und Sperrzonen auf der Karte ein. **Das ist nur eine Anzeige, das Routing beachtet sie noch nicht.** Die Daten sind nicht amtlich, können fehlen, falsch oder veraltet sein.
+Zwei Haken unten in der Leiste blenden Verkehrstrennungsgebiete und Sperrzonen auf der Karte ein, und das Routing beachtet sie dann. Ohne Haken führt die Route hindurch. Die Daten sind nicht amtlich, können fehlen, falsch oder veraltet sein.
 
 - Quelle ist OpenStreetMap (`seamark:type`). Eine GitHub Action (`.github/workflows/zonen.yml`) holt die Einträge einmal im Monat über Overpass, `zonen/zonen.py` bereitet sie auf.
 - Das Ergebnis `zonen.json` liegt im Zweig `zonen`, immer nur der letzte Stand. Die App lädt es erst, wenn ein Haken gesetzt ist.
+- **Einbahnwege** und Trennzonen quert die Route nur mit dem Bug höchstens 10° neben der Senkrechten (KVR Regel 10 verlangt „möglichst“ den rechten Winkel, die 10° sind eine eigene Festlegung). Strömung ist eingerechnet, Abdrift nicht. Ist das Boot dort unter Segeln zu langsam, läuft gleich der Motor. Sonst führt die Route außen herum. Längs fährt sie nie, darum gibt es zum Beispiel durch die Straße von Messina mit Haken keine Route.
+- **Sperrzonen** umfährt die Route wie Land, zeitweise nur, wenn sie in die Woche ab der Abfahrt fallen. Eine Zone, in der ein Wegpunkt liegt, wird nicht beachtet, mit Hinweis.
+- Die Flächen der Einbahnwege berechnet das Skript aus Pfeillinie, Grenzen und Trennzone (`ways` in der Datei). Fehlen Grenzen und Trennzone, beachtet das Routing den Weg nicht.
 - Als Sperrzone zählt nur, was als „Einfahrt verboten“ eingetragen ist. Anker- und Fischverbote, eingeschränkte Einfahrt, Einträge an Land und laut Eintrag abgelaufene Gebiete fallen weg.
 - Fehlt an einem Einbahnweg die Außengrenze, berechnet das Skript sie: Abstand vom Rand der Trennzone zu den Pfeilen, noch einmal nach außen abgetragen, plus 30 % (mindestens 0,2 sm). In der Prüfung an 281 Wegen mit bekannter Außengrenze lagen damit 97 % der Messpunkte auf oder außerhalb der eingetragenen Grenze, im Mittel 0,32 sm zu weit. Fehlt auch die Trennzone, wird nichts berechnet. Die Karte zeigt berechnete Grenzen gepunktet.
 - Kommen auffällig wenige Einträge an, bricht das Skript ab und der alte Stand bleibt.

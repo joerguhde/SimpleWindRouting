@@ -72,9 +72,9 @@ def thin(pts, eps=1e-4):
     return [pts[0], pts[-1]] if far <= eps else thin(pts[:at + 1], eps)[:-1] + thin(pts[at:], eps)
 
 
-def pack(pts):
+def pack(pts, keep=False):
     out, u, v = [], 0, 0
-    for x, y in thin(pts):
+    for x, y in pts if keep else thin(pts):
         x, y = round(x * 1e5), round(y * 1e5); out += [x - u, y - v]; u, v = x, y
     return out
 
@@ -104,14 +104,16 @@ def local(p, o):
 EXTRA, LEAST = .3, .2
 
 
-def guess(lanes, marks):
-    """lanes: Punktlisten der Einbahnwege, marks: (2 Trennzone, 1 Linie, 0 Außengrenze; Punktliste)"""
+def measure(lanes, marks):
+    """lanes: Punktlisten der Einbahnwege, marks: (2 Trennzone, 1 Linie, 0 Außengrenze; Punktliste).
+    Ergebnis: berechnete Außengrenzen und Flächen der Einbahnwege als Streifen (Mitte, links, rechts mit gleich vielen Punkten).
+    Der Streifen reicht bis zur Grenze, bei einer Trennzone etwas über deren Mitte, damit dort keine Lücke bleibt"""
     near = {}
     for m, (_, pts) in enumerate(marks):
         for i, (a, b) in enumerate(zip(pts, pts[1:])):
             n = int(max(abs(b[0] - a[0]) / .3, abs(b[1] - a[1]) / .15)) + 1
             for k in range(n + 1): near.setdefault((int((a[0] + (b[0] - a[0]) * k / n) // .3), int((a[1] + (b[1] - a[1]) * k / n) // .15)), set()).add((m, i))
-    out = []
+    out, ways = [], []
     for lane in lanes:
         # Messpunkte alle rund 0,5 sm: (Ort, Einheitsvektor nach rechts, Streckfaktor am Knick)
         dirs = []
@@ -123,22 +125,25 @@ def guess(lanes, marks):
             at.append((a, (mx / h, my / h), min(2, 2 / h)))
             at += [((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n), (nx, ny), 1) for k in range(1, n)]
         at.append((lane[-1], dirs[-1][:2], 1))
-        found = []                                             # je Messpunkt {Seite: (Abstand, Art)}
+        found = []                                             # je Messpunkt {Seite: (Abstand, Art, Breite der Trennzone)}
         for o, n, _ in at:
-            cx, cy = int(o[0] // .3), int(o[1] // .15); hit = {}
+            cx, cy = int(o[0] // .3), int(o[1] // .15); hit, all_ = {}, []
             for m, i in set().union(*(near.get((cx + u, cy + v), ()) for u in (-1, 0, 1) for v in (-1, 0, 1))):
                 (ax, ay), (bx, by) = local(marks[m][1][i], o), local(marks[m][1][i + 1], o)
                 d = n[0] * (by - ay) - n[1] * (bx - ax)
                 if abs(d) < 1e-12 or not 0 <= (ax * n[1] - ay * n[0]) / d <= 1: continue
-                s = (ax * (by - ay) - ay * (bx - ax)) / d; side = s > 0
-                if .02 < abs(s) < 8 and (side not in hit or abs(s) < hit[side][0]): hit[side] = (abs(s), marks[m][0])
+                s = (ax * (by - ay) - ay * (bx - ax)) / d
+                if .02 < abs(s) < 16: all_.append((abs(s), marks[m][0], m, s > 0))
+            for s, kind, m, side in sorted(all_):
+                if side not in hit and s < 8: hit[side] = s, kind, next((q - s for q, _, m2, on in sorted(all_) if kind == 2 and m2 == m and on == side and q > s + .01), 0)
             found.append(hit)
+        far = {True: {}, False: {}}                            # Seite: {Messpunkt: berechneter Abstand}
         for side in (True, False):                             # außen rechts der Fahrtrichtung, bei verdrehtem Pfeil links
-            inner = [h[not side][0] for h in found if h.get(not side, (0, 0))[1]]
-            if not inner or not side and not any(h.get(True, (0, 0))[1] == 2 for h in found): continue   # links nur, wenn rechts wirklich eine Trennzone liegt
+            inner = [h[not side][0] for h in found if h.get(not side, (0, 0, 0))[1]]
+            if not inner or not side and not any(h.get(True, (0, 0, 0))[1] == 2 for h in found): continue   # links nur, wenn rechts wirklich eine Trennzone liegt
             mid = sorted(inner)[len(inner) // 2]
             if any(side in h and h[side][1] == 2 and h[side][0] <= 3 * mid for h in found): continue   # dort liegt die Trennzone, also innen
-            width = [h[not side][0] if h.get(not side, (0, 0))[1] and h[not side][0] <= 1.5 * mid else None for h in found]
+            width = [h[not side][0] if h.get(not side, (0, 0, 0))[1] and h[not side][0] <= 1.5 * mid else None for h in found]
             known = [i for i, w in enumerate(width) if w]
             run = []
             for i, (o, n, k) in enumerate(at + [(None, None, None)]):
@@ -150,12 +155,43 @@ def guess(lanes, marks):
                     if w and side in found[i] and found[i][side][0] <= 3 * w: w = None   # eingetragen, das hat Vorrang
                     if w and on_land(*o): w = None
                 if w:
-                    d = (w + max(EXTRA * w, LEAST)) * k * (1 if side else -1)
+                    far[side][i] = w + max(EXTRA * w, LEAST)
+                    d = far[side][i] * k * (1 if side else -1)
                     p = o[0] + n[0] * d / 60 / math.cos(math.radians(o[1])), o[1] + n[1] * d / 60
                     if not on_land(*p): run.append(p); continue
                 if len(run) > 1 and sum(math.hypot(*local(q, p)) for p, q in zip(run, run[1:])) > 1.5: out.append(run)
                 run = []
-    return out
+        wide = {}
+        for side in (True, False):
+            dist = []
+            for i, h in enumerate(found):
+                a, b = h.get(side), h.get(not side)
+                if a and not (b and a[0] > 3 * b[0]) and not (i in far[side] and a[0] > far[side][i]): dist.append(a[0] + (.6 * a[2] if a[1] == 2 else .02))
+                elif i in far[side]: dist.append(far[side][i])
+                else: dist.append(None)
+            known = [i for i, w in enumerate(dist) if w]
+            fill = lambda i: next((dist[j] for j in sorted(known, key=lambda q: abs(q - i))[:1] if abs(j - i) <= 20), None)
+            # Fehlt nur diese Seite, gilt das nächste bekannte Stück, sonst der Abstand der anderen Seite
+            wide[side] = [w or fill(i) or found[i].get(not side, (None,))[0] for i, w in enumerate(dist)]
+        run = []
+        for i, (o, n, k) in enumerate(at + [(None, None, None)]):
+            if o and wide[True][i] and wide[False][i] and not on_land(*o):
+                run.append((o,) + tuple((o[0] + n[0] * d / 60 / math.cos(math.radians(o[1])), o[1] + n[1] * d / 60) for d in (-wide[False][i] * k, wide[True][i] * k))); continue
+            if len(run) > 1: ways.append(slim(run))
+            run = []
+    return out, ways
+
+
+def slim(run, eps=1.5e-4):
+    """Stationen eines Streifens weglassen, wenn Mitte und beide Ränder dazwischen gerade bleiben"""
+    if len(run) < 3: return run
+    a, b, far, at = run[0], run[-1], -1, 0
+    for i, q in enumerate(run[1:-1], 1):
+        ux, uy = b[0][0] - a[0][0], b[0][1] - a[0][1]; l = ux * ux + uy * uy
+        t = max(0, min(1, ((q[0][0] - a[0][0]) * ux + (q[0][1] - a[0][1]) * uy) / l)) if l else 0
+        d = max(math.hypot(q[k][0] - a[k][0] - t * (b[k][0] - a[k][0]), q[k][1] - a[k][1] - t * (b[k][1] - a[k][1])) for k in range(3))
+        if d > far: far, at = d, i
+    return [a, b] if far <= eps * 2 else slim(run[:at + 1], eps)[:-1] + slim(run[at:], eps)
 
 
 def day(text):
@@ -167,7 +203,7 @@ def day(text):
 
 
 def build(raw, today):
-    out = {'date': raw['osm3s']['timestamp_osm_base'][:10], 'lanes': [], 'edges': [], 'areas': [], 'guess': [], 'stop': []}
+    out = {'date': raw['osm3s']['timestamp_osm_base'][:10], 'lanes': [], 'edges': [], 'areas': [], 'guess': [], 'ways': [], 'stop': []}
     lanes, marks = [], []
     for e in raw['elements']:
         t = e['tags']; kind = t['seamark:type']; g = [p for p in lines(e) if len(p) > 1]
@@ -183,6 +219,7 @@ def build(raw, today):
             cat = [KIND[c] for c in re.split(r'\s*;\s*', tag('category')) if c in KIND]
             if name: z['n'] = name[:80]
             if cat: z['k'] = ', '.join(dict.fromkeys(cat))
+            if a and b: z['s'] = [a[1] * 100 + a[2], b[1] * 100 + b[2]]   # für das Routing: Monat und Tag als Zahl
             if a and b: z['t'] = ' bis '.join('%d. %s%s' % (d, MONTHS[m - 1], ' %d' % y if y else '') for y, m, d in (a, b))
             if tag('information'): z['i'] = tag('information')[:200]
             out['stop'].append(z)
@@ -191,7 +228,9 @@ def build(raw, today):
         if kind == 'separation_zone': out['areas'] += [[pack(p)] for p in rings if not ashore(p)]
         elif kind in ('separation_boundary', 'separation_line', 'separation_crossing', 'separation_roundabout'): out['edges'] += [pack(p) for p in g if not ashore(p)]
     out['lanes'] = [pack(p) for p in lanes]
-    out['guess'] = [pack(p) for p in guess(lanes, marks)]
+    edge, ways = measure(lanes, marks)
+    out['guess'] = [pack(p) for p in edge]
+    out['ways'] = [[pack([q[k] for q in w], True) for k in range(3)] for w in ways]
     return out
 
 

@@ -8,11 +8,11 @@ at = lambda e, n: (X + e / E, Y + n / 60)
 box = lambda a, b: (2, [at(a, -.5), at(b, -.5), at(b, .5), at(a, .5), at(a, -.5)])
 east, west = [at(0, -1.5), at(20, -1.5)], [at(20, 1.5), at(0, 1.5)]
 marks = [box(0, 8), box(12, 20)]
-out = zonen.guess([east, west], marks)
+out = zonen.measure([east, west], marks)[0]
 assert len(out) == 2, out                                                     # je Weg eine durchgehende Linie, auch über die Lücke
 for line, n in zip(out, (-2.8, 2.8)):                                         # 1,5 + 1 + 30 %
     assert all(abs((y - Y) * 60 - n) < .01 for _, y in line) and abs(abs(line[0][0] - line[-1][0]) * E - 20) < .1, line
 real = (0, [at(-1, -2.5), at(21, -2.5)])
-assert len(zonen.guess([east, west], marks + [real])) == 1                    # eingetragene Grenze hat Vorrang
-assert not zonen.guess([east], [])                                            # ohne Trennzone keine Schätzung
+assert len(zonen.measure([east, west], marks + [real])[0]) == 1                    # eingetragene Grenze hat Vorrang
+assert zonen.measure([east], []) == ([], [])                                            # ohne Trennzone keine Schätzung
 print('ok     Berechnete Außengrenzen')

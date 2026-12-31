@@ -63,11 +63,15 @@ module.exports = async (level, shots) => {
     check(await page.evaluate(async () => { let got; navigator.canShare = () => true; navigator.share = async d => { got = d.files[0]; }; document.querySelector('#results .out').click(); await new Promise(r => setTimeout(r, 50)); delete navigator.canShare; delete navigator.share; return got?.name.endsWith('.gpx'); }), 'Teilen-Menü öffnet nicht');
     /* Verkehrstrennung und Sperrzonen: Fehler beim Laden, dann beide Haken */
     check(!await page.locator('.leaflet-zones-pane').count(), 'Zonen laden ohne Haken');
-    await page.check('#tss'); await page.waitForFunction(() => !document.querySelector('#tss').checked); check(/konnten nicht geladen/.test(await text('#msg')), 'Zonen: keine Meldung bei Ladefehler');
+    await page.check('#tss'); await page.waitForFunction(() => /konnten nicht/.test(document.querySelector('#msg').innerText)); check(/konnten nicht geladen/.test(await text('#msg')), 'Zonen: keine Meldung bei Ladefehler');
+    await page.click('#go'); await page.waitForFunction(() => /konnten nicht/.test(document.querySelector('#rmsg').innerText)); check(!await $('#results li').count(), 'Zonen fehlen, trotzdem gerechnet'); await page.uncheck('#tss');
     zonesOk = true; const ink = () => page.evaluate(() => { const c = document.querySelector('.leaflet-zones-pane canvas'); if (!c) return 'leer'; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let v = 0, r = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 20) d[i + 2] > d[i] ? v++ : r++; return (v > 200 ? 'violett' : '') + (r > 200 ? 'rot' : ''); });
     await page.check('#tss'); await page.waitForTimeout(300); check(await ink() === 'violett', 'Verkehrstrennung: zu sehen ist ' + await ink());
     await page.check('#stop'); await page.waitForTimeout(300); check(await ink() === 'violettrot', 'Beide Haken: zu sehen ist ' + await ink()); await shot('zonen');
-    await page.uncheck('#tss'); await page.waitForTimeout(300); check(await ink() === 'rot', 'Nur Sperrzonen: zu sehen ist ' + await ink());
+    await page.click('#go'); await page.waitForFunction(() => document.querySelector('#results li') || document.querySelector('#loadWind').checkVisibility(), null, {timeout: WAIT});
+    if (await seen('#loadWind')) await page.click('#loadWind');   // der Umweg kann einen größeren Ausschnitt brauchen
+    await ready(); check(/Verkehrstrennung und Sperrzonen beachtet/.test(await text('#rmsg')) && /Quert Verkehrstrennung, Bug \d+°/.test(await text('#results')), 'Routing ohne Zonen: ' + await text('#rmsg')); await $('#results').evaluate(e => e.scrollIntoView()); await shot('zonen-route');
+    await page.uncheck('#tss'); check(/Neu rechnen/.test(await text('#rmsg')), 'Haken geändert: kein Hinweis'); await page.waitForTimeout(300); check(await ink() === 'rot', 'Nur Sperrzonen: zu sehen ist ' + await ink());
     await page.click('#guideOpen'); check(await $('#guide').isVisible(), 'Hilfe öffnet nicht'); await page.click('#guideClose');
     await shot('ipad');
     const wide = () => page.evaluate(() => document.querySelector('#map').clientWidth), narrow = await wide();

@@ -208,9 +208,9 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 
   <footer>
     <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
-    <div class="cap"><label class="check"><input id="tss" type="checkbox">Verkehrstrennung (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Verkehrstrennung"><i>i</i></button></div>
-    <div class="cap"><label class="check"><input id="stop" type="checkbox">Sperrzonen (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Sperrzonen"><i>i</i></button></div>
-    <p class="note">Das Routing kennt keine Tiefen, Sperrzonen und Verkehrstrennungsgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+    <div class="cap"><label class="check"><input id="tss" type="checkbox">Verkehrstrennung beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Verkehrstrennung"><i>i</i></button></div>
+    <div class="cap"><label class="check"><input id="stop" type="checkbox">Sperrzonen beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Sperrzonen"><i>i</i></button></div>
+    <p class="note">Das Routing kennt keine Tiefen. Verkehrstrennung und Sperrzonen beachtet es nur mit Haken, die Daten sind nicht amtlich. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
     <p class="note"><a href="kontakt.html">Kontakt, Datenschutz und Rechtliches</a></p>
     <button id="reset" type="button">Alles zurücksetzen</button>
   </footer>
@@ -255,7 +255,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   </ul>
   <h2>Was die App nicht kann</h2>
   <ul>
-    <li>Beim Routing kennt sie keine Wassertiefen, Felsen, Sperrzonen und Verkehrstrennungsgebiete. Die letzten beiden kannst du als Beta auf der Karte einblenden, die Route führt trotzdem hindurch. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
+    <li>Beim Routing kennt sie keine Wassertiefen und Felsen. Verkehrstrennungsgebiete und Sperrzonen beachtet sie nur, wenn du unten in der Leiste die Haken setzt. Die Daten sind nicht amtlich und können fehlen. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
     <li>Die Küste ist vereinfacht. Routen halten möglichst 0,3 sm Abstand, an engen Stellen weniger.</li>
     <li><b>Watt und Gezeiten:</b> Die App kennt nur die Küstenlinie bei Hochwasser. In der Nordsee, im Kanal und am Atlantik kann eine Route über Flächen führen, die bei Ebbe trockenfallen. Ziehe dort Wegpunkte ins Fahrwasser. Gezeitenstrom ist eingerechnet, in Engstellen aber oft zu schwach. Wasserstände fehlen.</li>
     <li>Sie rechnet für ganz Europas Küsten: von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.</li>
@@ -267,6 +267,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <ul>
     <li><b>Großer Umweg:</b> Die App meidet Durchfahrten, die schmaler als etwa 0,6 sm sind, solange es einen anderen Weg gibt. Ziehe einen Wegpunkt hinein, wenn du durchfahren willst.</li>
     <li><b>„Kein Ergebnis“:</b> Die Vorhersage dieses Modells endet vor der Ankunft. Andere Modelle reichen weiter, oder du wählst eine frühere Abfahrt.</li>
+    <li><b>„Keinen erlaubten Weg“:</b> Ein Verkehrstrennungsgebiet versperrt den Weg, zum Beispiel in der Straße von Messina, wo man es nicht im rechten Winkel queren kann. Setze einen Wegpunkt anders oder nimm den Haken heraus.</li>
     <li><b>„Wegpunkte liegen zu dicht“:</b> Lösche Wegpunkte, bis alle mindestens 3 sm auseinanderliegen.</li>
     <li><b>Polar wird nicht gelesen:</b> Es muss eine Texttabelle sein (.pol, .csv oder .txt), kein PDF oder Excel.</li>
     <li><b>Neu anfangen:</b> „Alles zurücksetzen“ ganz unten in der Leiste löscht Route, Polar, Einstellungen und Wind von deinem Gerät.</li>
@@ -303,7 +304,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=14"></script>
+<script src="routing.js?v=15"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -447,8 +448,10 @@ if (window.L) {
 } else say('Die Kartenbibliothek konnte nicht geladen werden. Bitte mit Internetverbindung neu öffnen.', true);
 
 /* ---------- Verkehrstrennung und Sperrzonen (Beta) ----------
-   Nur Anzeige. Datei aus dem Zweig "zonen": lanes, edges, guess (berechnete Außengrenzen) Linien; areas, stop Flächen; Punkte delta-kodiert in 1e-5 Grad */
+   Mit Haken zeigt die Karte die Gebiete, und das nächste Routing beachtet sie. Datei aus dem Zweig "zonen":
+   lanes, edges, guess (berechnete Außengrenzen) Linien; areas, stop Flächen; ways: Flächen der Einbahnwege für das Routing; Punkte delta-kodiert in 1e-5 Grad */
 const ZONES = 'windrouting.zones', VIOLET = '#9a5fc7', RED = '#c21807';
+const NOZONES = 'Verkehrstrennung und Sperrzonen konnten nicht geladen werden. Versuche es noch einmal oder nimm die Haken heraus.';
 let zones = null, tssLayer = null, stopLayer = null, arrows = null;
 const unpack = a => { const out = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; out.push([y / 1e5, x / 1e5]); } return out; };
 const zoneNote = z => {
@@ -475,12 +478,18 @@ const drawArrows = () => {
   }
 };
 let tssStyle = null;
+let zoneFile = null;                                       // geladene Datei
+const loadZones = async () => {
+  if (zoneFile) return zoneFile;
+  const r = await fetch('https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/zonen/zonen.json'); if (!r.ok) throw new Error(r.status);
+  const d = await r.json(); if (!d.ways) throw new Error('alte Datei');
+  return zoneFile = d;
+};
 const showZones = async () => {
   if (!map || !zones && !$('tss').checked && !$('stop').checked) return;
   try {
     if (!zones) {
-      const r = await fetch('https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/zonen/zonen.json'); if (!r.ok) throw new Error(r.status);
-      const d = await r.json(); if (zones) return showZones();   // beide Haken schnell nacheinander
+      const d = await loadZones(); if (zones) return showZones();   // beide Haken schnell nacheinander
       map.createPane('zones').style.zIndex = 340;          // unter Windfahnen und Routen
       const renderer = L.canvas({pane: 'zones'}), base = {renderer, pane: 'zones'};
       tssStyle = {...base, color: VIOLET, fillColor: VIOLET, interactive: false};
@@ -494,7 +503,7 @@ const showZones = async () => {
     $('tss').checked ? tssLayer.addTo(map) : tssLayer.remove();
     $('stop').checked ? stopLayer.addTo(map) : stopLayer.remove();
     drawArrows();
-  } catch (err) { $('tss').checked = $('stop').checked = false; say('Verkehrstrennung und Sperrzonen konnten nicht geladen werden. Bitte später noch einmal versuchen.', true); }
+  } catch { say(NOZONES, true); }
 };
 
 const current = () => state && state.routes[state.index];
@@ -701,8 +710,15 @@ const startRouting = async () => {
   $('go').disabled = true;
   try {
     rsay('Suche den Weg übers Wasser …');
-    const plan = await Routing.plan(pts, u => getLand(u).catch(() => { throw new Error('Die Küstendaten konnten nicht geladen werden. Bitte Internetverbindung prüfen.'); }), alive);
+    const on = {tss: $('tss').checked, stop: $('stop').checked}; let rules = null;
+    if (on.tss || on.stop) {
+      const d = await loadZones().catch(() => { throw new Error(NOZONES); }); if (!alive()) return;
+      if (!zones) showZones();
+      rules = Routing.makeRules(d, on, dep, dep + 7 * 24 * HOUR);
+    }
+    const plan = await Routing.plan(pts, u => getLand(u).catch(() => { throw new Error('Die Küstendaten konnten nicht geladen werden. Bitte Internetverbindung prüfen.'); }), alive, rules);
     if (!alive()) return;
+    plan.on = on;
     const old = await storedWind(), b = plan.box, e = 1e-6;
     if (!alive()) return;
     const fits = old && old.box[0] <= b[0] + e && old.box[1] <= b[1] + e && old.box[2] >= b[2] - e && old.box[3] >= b[3] - e;
@@ -894,7 +910,7 @@ const memo = new Map();
 const sailAll = async (plan, dep, me) => {
   last = {plan, dep};
   const alive = () => me === job, reef = readReefs(), boat = readBoat(), speed = Routing.makeSpeed(polar, boat.perf), gust = gustMode(), opt = {gust, motor: readMotor(), night: boat.night, more: boat.more, sea: Routing.prepareSea(wind.marine, boat.lwl, boat.wave)}, found = [];
-  const todo = Routing.MODELS.filter(m => wind.models[m.id]), same = JSON.stringify([plan.legs.map(l => [l.a.x, l.a.y, l.b.x, l.b.y]), dep, wind.fetched, polar, boat, opt.motor, gust]);
+  const todo = Routing.MODELS.filter(m => wind.models[m.id]), same = JSON.stringify([plan.legs.map(l => [l.a.x, l.a.y, l.b.x, l.b.y]), dep, wind.fetched, polar, boat, opt.motor, gust, plan.on]);
   for (const m of todo) {
     const w = wind.models[m.id], key = m.id + same;
     if (!memo.has(key)) {
@@ -923,6 +939,8 @@ const sailAll = async (plan, dep, me) => {
         const t = reefed.reduce((s, r, i) => s + (r === n ? res.track[i].t - res.track[i - 1].t : 0), 0);
         if (t >= 60) { const e = document.createElement('b'); e.textContent = n + '. Reff ' + span(t * 1000); x.append(document.createElement('br'), e); }
       }
+      // Querungen von Einbahnwegen mit dem Kurs, den der Bug dabei hält
+      if (res.cross.length) { const e = document.createElement('b'), dirs = [...new Set(res.cross.map(c => (Math.round(c.dir) + 360) % 360 + '°'))]; e.textContent = 'Quert Verkehrstrennung, Bug ' + dirs.join(', '); x.append(document.createElement('br'), e); }
       if (res.motor >= 60) x.append(document.createElement('br'), 'Davon unter Motor ' + span(res.motor * 1000));
       if (map) {
         const ll = res.pts.map(q => [q.lat, q.lon]);
@@ -948,11 +966,14 @@ const sailAll = async (plan, dep, me) => {
         boat = sign('boat', res.track[0], 0, m.color);
         eye = eyeButton(m, li, L.featureGroup([...lines, ...res.marks.map(q => sign(q.tack ? 'tack' : 'gybe', q, q.dir, m.color)), boat]));
       }
-    } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
+    } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + (plan.ways ? ', oder die Verkehrstrennung lässt sich bei diesem Wind nicht queren.' : '.');
     li.append(n, d, x, eye, modelInfo(m, w), res ? outButton(m, () => share(plan, res, m, gust)) : ''); $('results').append(li); found.push({m, w, res, boat, pick: n});
   }
   shown = found; shownGust = gust; startTime(dep);
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];
+  const kept = [plan.on.tss && 'Verkehrstrennung', plan.on.stop && 'Sperrzonen'].filter(Boolean);
+  if (kept.length) notes.push(kept.join(' und ') + ' beachtet (Beta).');
+  for (const z of plan.within) notes.push('Achtung: Punkt ' + (z.at + 1) + ' liegt in der Sperrzone' + (z.name ? ' „' + z.name + '“' : '') + '. Die Route beachtet diese Zone nicht.');
   if (wind.missing?.length) notes.push(wind.missing.join(', ') + ' war beim Laden nicht verfügbar.');
   if (!wind.marine) notes.push('Wellen und Strömung waren nicht verfügbar und fehlen in der Rechnung.');
   // Nordsee, Kanal, Britische Inseln, Atlantikküste
@@ -1025,8 +1046,10 @@ const HELP = {
     'Mit „Böen“ rechnet die App so, als würde der Wind ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert. Für die Fahrzeit ist der mittlere Wind die bessere Wahl. Beide Ergebnisse bleiben gespeichert, bis du die App neu lädst. Umschalten rechnet sie also nicht neu.'],
   marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.'],
   zones: ['Verkehrstrennung und Sperrzonen (Beta)',
-    '<b>Nur Anzeige:</b> Beide Haken blenden Gebiete auf der Karte ein. Das Routing beachtet sie noch nicht, eine Route kann also mitten hindurchführen. Prüfe das selbst und setze bei Bedarf Wegpunkte.',
-    '<b>Violett, Verkehrstrennung:</b> Einbahnwege der Schifffahrt. Pfeile zeigen die Fahrtrichtung, sie erscheinen erst beim Hineinzoomen. Gestrichelt sind die eingetragenen Grenzen, gefüllt ist die Trennzone. Queren sollst du möglichst mit dem Bug im rechten Winkel zur Fahrtrichtung.',
+    '<b>Haken gesetzt:</b> Die Karte zeigt die Gebiete, und das Routing beachtet sie. Ohne Haken führt die Route einfach hindurch. Änderst du einen Haken, tippe danach auf „Neu rechnen“.',
+    '<b>So quert die Route:</b> Einbahnwege und Trennzone nur mit dem Bug im rechten Winkel zur Fahrtrichtung, höchstens 10° daneben. Eine Strömung ist eingerechnet, die Abdrift durch Wind nicht. Ist das Boot dort unter Segeln zu langsam, läuft gleich der Motor, falls er eingestellt ist. Sonst geht es außen herum. Im Ergebnis steht, auf welchem Kurs der Bug beim Queren liegt.',
+    '<b>Sperrzonen</b> umfährt die Route wie Land. Zeitweise Sperrungen zählen nur, wenn sie in die Woche ab der Abfahrt fallen. Liegt ein Wegpunkt in einer Zone, beachtet die App diese Zone nicht und sagt es dir.',
+    '<b>Violett, Verkehrstrennung:</b> Einbahnwege der Schifffahrt. Pfeile zeigen die Fahrtrichtung, sie erscheinen erst beim Hineinzoomen. Gestrichelt sind die eingetragenen Grenzen, gefüllt ist die Trennzone. Längs in einem Einbahnweg fährt die Route nie, auch nicht in Fahrtrichtung. Wo Breite und Grenzen in den Daten fehlen, beachtet sie den Weg nicht.',
     '<b>Gepunktet, berechnete Außengrenze:</b> Fehlt die Außengrenze in den Daten, schätzt die App sie aus dem Abstand zwischen Trennzone und Pfeilen. Ein Zuschlag von 30 %, mindestens 0,2 sm, sorgt dafür, dass sie fast immer weiter außen liegt als die echte. Garantiert ist das nicht.',
     '<b>Rot, Sperrzonen:</b> Gebiete, in denen das Befahren verboten ist, zum Beispiel Vogelschutz, Windparks oder Militär. Gestrichelte gelten nur einen Teil des Jahres. Tippe auf ein Gebiet, dann siehst du Name, Grund und Zeitraum, soweit eingetragen. Reine Anker- und Fischverbote, Gebiete mit eingeschränkter Einfahrt und die meisten Schießgebiete fehlen.',
     '<b>Möglicherweise unzuverlässig:</b> Die Daten sind nicht amtlich. Gebiete können fehlen, falsch liegen oder längst aufgehoben sein, auch Pfeile können falsch sein. Kurzfristige Sperrungen stehen nicht darin. Es gelten nur amtliche Seekarten und die Nautischen Warnnachrichten.',
@@ -1079,7 +1102,7 @@ $('reset').onclick = () => {
 $('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
 try { const z = JSON.parse(localStorage.getItem(ZONES)); $('tss').checked = !!z?.[0]; $('stop').checked = !!z?.[1]; } catch {}
-$('tss').onchange = $('stop').onchange = () => { try { localStorage.setItem(ZONES, JSON.stringify([$('tss').checked, $('stop').checked])); } catch {} showZones(); };
+$('tss').onchange = $('stop').onchange = () => { try { localStorage.setItem(ZONES, JSON.stringify([$('tss').checked, $('stop').checked])); } catch {} showZones(); if (shown.length) rsay('Haken geändert: Die Routen gelten noch für die alte Einstellung. Tippe auf „Neu rechnen“.'); };
 showZones();
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
