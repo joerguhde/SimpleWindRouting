@@ -1,6 +1,6 @@
 # SimpleWindRouting
 
-Simple wind routing web app in addition to a navigation app like Orca or Navionics (Developed by Claude)
+Kostenloses Windrouting für Segler als Web-App, ohne Konto. Schnellste Route aus Polar, Wind, Wellen und Strömung, mehrere Wettermodelle im Vergleich. GPX-Import und -Export, z. B. für Orca und Navionics. Beachtet Verkehrstrennung und Sperrzonen (Beta). Europas Küsten. Nur zur Planung, nicht zur Navigation! (Entwickelt mit Claude)
 
 **App öffnen: https://joerguhde.github.io/SimpleWindRouting/**
 
