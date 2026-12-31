@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: mkdir neu && python zonen/zonen.py roh neu/roh.json
+      - run: mkdir neu && python zonen/zonen.py roh roh.json && python zonen/zonen.py bauen roh.json neu/zonen.json
       - run: |
           cd neu
           echo "Verkehrstrennungsgebiete und Sperrzonen für SimpleWindRouting. Quelle: © OpenStreetMap contributors, ODbL 1.0. Wird automatisch erneuert." > README.md

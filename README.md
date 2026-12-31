@@ -6,7 +6,7 @@ Simple wind routing web app in addition to a navigation app like Orca or Navioni
 
 Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Die App läuft im Browser, ist für das iPad gemacht und braucht kein Konto.
 
-> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse und Sperrgebiete sind nicht berücksichtigt. Prüfe jede Route auf einer Seekarte.
+> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse, Sperrgebiete und Verkehrstrennungsgebiete berücksichtigt das Routing nicht. Prüfe jede Route auf einer Seekarte.
 
 ![Drei Routen von Paros nach Lavrio](bild.png)
 
@@ -81,6 +81,15 @@ Open-Meteo hat für die Kanaren kein feines Modell. Darum bereitet dieses Reposi
 
 In einer eigenen Kopie muss die Adresse der Datei in `routing.js` (Eintrag `aemet_canarias`) auf das eigene Repository zeigen. Quelle der Daten: © AEMET.
 
+## Verkehrstrennung und Sperrzonen (Beta)
+
+Zwei Haken unten in der Leiste blenden Verkehrstrennungsgebiete und Sperrzonen auf der Karte ein. **Das ist nur eine Anzeige, das Routing beachtet sie noch nicht.** Die Daten sind nicht amtlich, können fehlen, falsch oder veraltet sein.
+
+- Quelle ist OpenStreetMap (`seamark:type`). Eine GitHub Action (`.github/workflows/zonen.yml`) holt die Einträge einmal im Monat über Overpass, `zonen/zonen.py` bereitet sie auf.
+- Das Ergebnis `zonen.json` liegt im Zweig `zonen`, immer nur der letzte Stand. Die App lädt es erst, wenn ein Haken gesetzt ist.
+- Als Sperrzone zählt nur, was als „Einfahrt verboten“ eingetragen ist. Anker- und Fischverbote, eingeschränkte Einfahrt, Einträge an Land und laut Eintrag abgelaufene Gebiete fallen weg.
+- Kommen auffällig wenige Einträge an, bricht das Skript ab und der alte Stand bleibt.
+
 ## Eigene Kopie
 
 Für die normale Nutzung ist das nicht nötig: Jeder Browser lädt das Wetter selbst, eine Kopie erhöht das Limit also nicht. Sinnvoll ist sie, wenn du etwas ändern willst oder die App in einer größeren Gruppe einsetzt.
@@ -97,6 +106,7 @@ Tests liegen in `test/` und brauchen Node. Einmal dort `npm install` und `npx pl
 
 - Code: [MIT](LICENSE)
 - Küstendaten in `land/`: © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) (simplified, via the roaring-landmask package). Sie fallen nicht unter die MIT-Lizenz.
+- Verkehrstrennung und Sperrzonen im Zweig `zonen`: © OpenStreetMap contributors, ODbL 1.0
 - Wetter: [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0
 - Karte: OpenStreetMap, OpenSeaMap, [Leaflet](https://leafletjs.com/)
 

@@ -9,7 +9,7 @@ module.exports = async (level, shots) => {
   const bad = [], check = (ok, text) => { if (!ok) bad.push(text); }, browser = await chromium.launch();
   try {
     const page = await (await browser.newContext({viewport: {width: 1180, height: 820}, timezoneId: 'Europe/Berlin', locale: 'de-DE'})).newPage(), $ = s => page.locator(s);
-    let models = 1; page.setDefaultTimeout(TAP);
+    let models = 1, zonesOk = false; page.setDefaultTimeout(TAP);
     page.on('pageerror', e => bad.push('Skriptfehler: ' + e.message));
     const t0 = Math.floor(Date.now() / 864e5) * 86400, time = Array.from({length: 168}, (_, i) => t0 + i * 3600);
     await page.route('**/*', r => {
@@ -31,6 +31,7 @@ module.exports = async (level, shots) => {
           return {hourly};
         })});
       }
+      if (u.pathname.endsWith('/zonen/zonen.json')) return zonesOk ? r.fulfill({json: D.zones}) : r.fulfill({status: 503});
       if (/openstreetmap|openseamap/.test(u.host)) return r.fulfill({body: tile(/seamap/.test(u.host) ? 'none' : '#aad3df'), contentType: 'image/svg+xml'});
       return r.fulfill({status: 404, json: {}});
     });
@@ -60,6 +61,13 @@ module.exports = async (level, shots) => {
     check(/^Test ICON-EU \d\d\.\d\d\. \d{4}\.gpx$/.test(load.suggestedFilename()), 'Export heißt ' + load.suggestedFilename());
     check(/<rte><name>Test ICON-EU/.test(xml) && (xml.match(/<rtept /g) || []).length > 1 && await page.evaluate(x => !new DOMParser().parseFromString(x, 'application/xml').querySelector('parsererror'), xml), 'Export ist keine lesbare Route');
     check(await page.evaluate(async () => { let got; navigator.canShare = () => true; navigator.share = async d => { got = d.files[0]; }; document.querySelector('#results .out').click(); await new Promise(r => setTimeout(r, 50)); delete navigator.canShare; delete navigator.share; return got?.name.endsWith('.gpx'); }), 'Teilen-Menü öffnet nicht');
+    /* Verkehrstrennung und Sperrzonen: Fehler beim Laden, dann beide Haken */
+    check(!await page.locator('.leaflet-zones-pane').count(), 'Zonen laden ohne Haken');
+    await page.check('#tss'); await page.waitForFunction(() => !document.querySelector('#tss').checked); check(/konnten nicht geladen/.test(await text('#msg')), 'Zonen: keine Meldung bei Ladefehler');
+    zonesOk = true; const ink = () => page.evaluate(() => { const c = document.querySelector('.leaflet-zones-pane canvas'); if (!c) return 'leer'; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let v = 0, r = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 20) d[i + 2] > d[i] ? v++ : r++; return (v > 200 ? 'violett' : '') + (r > 200 ? 'rot' : ''); });
+    await page.check('#tss'); await page.waitForTimeout(300); check(await ink() === 'violett', 'Verkehrstrennung: zu sehen ist ' + await ink());
+    await page.check('#stop'); await page.waitForTimeout(300); check(await ink() === 'violettrot', 'Beide Haken: zu sehen ist ' + await ink()); await shot('zonen');
+    await page.uncheck('#tss'); await page.waitForTimeout(300); check(await ink() === 'rot', 'Nur Sperrzonen: zu sehen ist ' + await ink());
     await page.click('#guideOpen'); check(await $('#guide').isVisible(), 'Hilfe öffnet nicht'); await page.click('#guideClose');
     await shot('ipad');
     const wide = () => page.evaluate(() => document.querySelector('#map').clientWidth), narrow = await wide();
@@ -93,8 +101,14 @@ module.exports = async (level, shots) => {
       await page.setInputFiles('#file', {name: 'export.gpx', mimeType: '', buffer: Buffer.from(xml)}); await page.waitForTimeout(300);
       check(await points() === xml.match(/<rtept /g).length && /ICON-EU/.test(await text('#trackShort').catch(() => '') || await $('#name').innerText()), 'Export lässt sich nicht wieder importieren');
       await gpx([[43.49, 16.43], [43.3, 16.25], [43.08, 16.21]]); await page.waitForTimeout(300);
+      /* Sperrzone antippen, Hilfe mit Stand */
+      await page.click('#fit'); await page.waitForTimeout(600);
+      const at = await page.evaluate(() => { const c = document.querySelector('.leaflet-zones-pane canvas'), b = c.getBoundingClientRect(), g = c.getContext('2d'), k = c.width / b.width, m = document.querySelector('#map').getBoundingClientRect(); for (let y = m.top + 60; y < m.bottom - 60; y += 6) for (let x = m.left + 60; x < m.right - 60; x += 6) { const d = [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14]].every(([u, v]) => g.getImageData((x + u - b.left) * k, (y + v - b.top) * k, 1, 1).data[3] > 20); if (d && document.elementFromPoint(x, y) === c) return [x, y]; } });
+      check(at, 'Keine Sperrzone zum Antippen');
+      if (at) { await page.mouse.click(...at); await page.waitForTimeout(400); const p = await text('.leaflet-popup-content'); check(/<b>Testzone<\/b>/.test(p) && /1\. April bis 10\. Juli/.test(p), 'Sperrzone antippen zeigt: ' + p); await page.keyboard.press('Escape'); }
+      await page.click('[data-help=zones] >> nth=0'); check(/Stand: 02\.01\.2026/.test(await text('#helpX')) && /nicht amtlich/.test(await text('#helpX')), 'Hilfe zu Zonen ohne Stand'); await page.click('#helpClose');
       /* Neu laden behält die Route, Zurücksetzen löscht alles */
-      await page.reload(); check(await points() === 3, 'Route nach Neuladen weg'); check(!await seen('#bLwl') && !await seen('#list') && await seen('#go'), 'Gespeichertes startet nicht zugeklappt');
+      await page.reload(); check(await points() === 3, 'Route nach Neuladen weg'); check(!await seen('#bLwl') && !await seen('#list') && await seen('#go'), 'Gespeichertes startet nicht zugeklappt'); check(await $('#stop').isChecked() && !await $('#tss').isChecked(), 'Haken nicht gemerkt');
       const reset = async () => { await page.click('#reset'); await page.waitForTimeout(400); };
       page.once('dialog', d => d.dismiss()); await reset(); check(await points() === 3, 'Abbrechen setzt trotzdem zurück');
       page.once('dialog', d => d.accept()); await reset(); check(await page.evaluate(() => localStorage.length) === 0 && await points() === 0, 'Zurücksetzen unvollständig');

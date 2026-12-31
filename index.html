@@ -208,7 +208,9 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 
   <footer>
     <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
-    <p class="note">Ohne Tiefen und Sperrgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+    <div class="cap"><label class="check"><input id="tss" type="checkbox">Verkehrstrennung (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Verkehrstrennung"><i>i</i></button></div>
+    <div class="cap"><label class="check"><input id="stop" type="checkbox">Sperrzonen (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Sperrzonen"><i>i</i></button></div>
+    <p class="note">Das Routing kennt keine Tiefen, Sperrzonen und Verkehrstrennungsgebiete. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
     <p class="note"><a href="kontakt.html">Kontakt, Datenschutz und Rechtliches</a></p>
     <button id="reset" type="button">Alles zurücksetzen</button>
   </footer>
@@ -253,7 +255,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   </ul>
   <h2>Was die App nicht kann</h2>
   <ul>
-    <li>Sie kennt keine Wassertiefen, Felsen, Sperrgebiete und Verkehrstrennungsgebiete. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
+    <li>Beim Routing kennt sie keine Wassertiefen, Felsen, Sperrzonen und Verkehrstrennungsgebiete. Die letzten beiden kannst du als Beta auf der Karte einblenden, die Route führt trotzdem hindurch. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
     <li>Die Küste ist vereinfacht. Routen halten möglichst 0,3 sm Abstand, an engen Stellen weniger.</li>
     <li><b>Watt und Gezeiten:</b> Die App kennt nur die Küstenlinie bei Hochwasser. In der Nordsee, im Kanal und am Atlantik kann eine Route über Flächen führen, die bei Ebbe trockenfallen. Ziehe dort Wegpunkte ins Fahrwasser. Gezeitenstrom ist eingerechnet, in Engstellen aber oft zu schwach. Wasserstände fehlen.</li>
     <li>Sie rechnet für ganz Europas Küsten: von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.</li>
@@ -443,6 +445,57 @@ if (window.L) {
   windLayer = L.featureGroup().addTo(map);
   new ResizeObserver(() => map.invalidateSize()).observe($('map'));
 } else say('Die Kartenbibliothek konnte nicht geladen werden. Bitte mit Internetverbindung neu öffnen.', true);
+
+/* ---------- Verkehrstrennung und Sperrzonen (Beta) ----------
+   Nur Anzeige. Datei aus dem Zweig "zonen": lanes, edges Linien; areas, stop Flächen; Punkte delta-kodiert in 1e-5 Grad */
+const ZONES = 'windrouting.zones', VIOLET = '#9a5fc7', RED = '#c21807';
+let zones = null, tssLayer = null, stopLayer = null, arrows = null;
+const unpack = a => { const out = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; out.push([y / 1e5, x / 1e5]); } return out; };
+const zoneNote = z => {
+  const box = document.createElement('div');
+  for (const [k, t] of [['b', z.n || z.k || 'Sperrzone'], ['div', z.n && z.k], ['div', z.t && 'Gesperrt: ' + z.t], ['div', z.i], ['div', 'Nicht amtlich, bitte auf der Seekarte prüfen.']]) if (t) { const e = document.createElement(k); e.textContent = t; box.append(e); }
+  return box;
+};
+const drawArrows = () => {
+  arrows.clearLayers();
+  const zoom = map.getZoom();
+  if (zoom < 8 || !map.hasLayer(tssLayer)) return;
+  const view = map.getBounds().pad(.1), px = p => map.project(p, zoom), ll = (x, y) => map.unproject([x, y], zoom);
+  for (const lane of zones.lines) {
+    if (!view.intersects(lane.box)) continue;
+    let left = 25;                                         // Pixel bis zum nächsten Pfeil
+    lane.pts.slice(1).forEach((q, i) => {
+      const a = px(lane.pts[i]), b = px(q), l = a.distanceTo(b), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
+      for (; left < l; left += 90) {
+        const x = a.x + ux * left, y = a.y + uy * left;
+        if (view.contains(ll(x, y))) L.polygon([ll(x + ux * 9, y + uy * 9), ll(x - ux * 7 - uy * 6, y - uy * 7 + ux * 6), ll(x - ux * 7 + uy * 6, y - uy * 7 - ux * 6)], {...tssStyle, stroke: false, fillOpacity: .9, smoothFactor: 0}).addTo(arrows);
+      }
+      left -= l;
+    });
+  }
+};
+let tssStyle = null;
+const showZones = async () => {
+  if (!map || !zones && !$('tss').checked && !$('stop').checked) return;
+  try {
+    if (!zones) {
+      const r = await fetch('https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/zonen/zonen.json'); if (!r.ok) throw new Error(r.status);
+      const d = await r.json(); if (zones) return showZones();   // beide Haken schnell nacheinander
+      map.createPane('zones').style.zIndex = 340;          // unter Windfahnen und Routen
+      const renderer = L.canvas({pane: 'zones'}), base = {renderer, pane: 'zones'};
+      tssStyle = {...base, color: VIOLET, fillColor: VIOLET, interactive: false};
+      const lines = d.lanes.map(a => { const pts = unpack(a); return {pts, box: L.latLngBounds(pts)}; });
+      arrows = L.layerGroup();
+      tssLayer = L.layerGroup([...d.areas.map(a => L.polygon(a.map(unpack), {...tssStyle, weight: 1, fillOpacity: .25})), ...d.edges.map(a => L.polyline(unpack(a), {...tssStyle, weight: 2, dashArray: '8 6'})), ...lines.map(l => L.polyline(l.pts, {...tssStyle, weight: 1, opacity: .5})), arrows]);
+      stopLayer = L.layerGroup(d.stop.map(z => L.polygon(z.p.map(unpack), {...base, color: RED, fillColor: RED, weight: 1.5, fillOpacity: .15, dashArray: z.t ? '6 5' : null}).bindPopup(() => zoneNote(z), {maxWidth: 260})));
+      zones = {date: d.date, lines};
+      map.on('moveend', drawArrows);
+    }
+    $('tss').checked ? tssLayer.addTo(map) : tssLayer.remove();
+    $('stop').checked ? stopLayer.addTo(map) : stopLayer.remove();
+    drawArrows();
+  } catch (err) { $('tss').checked = $('stop').checked = false; say('Verkehrstrennung und Sperrzonen konnten nicht geladen werden. Bitte später noch einmal versuchen.', true); }
+};
 
 const current = () => state && state.routes[state.index];
 const fit = () => map && layer.getLayers().length && map.fitBounds(layer.getBounds(), {padding: [50, 50], maxZoom: 14});
@@ -970,12 +1023,18 @@ const HELP = {
     'Ab diesem Zeitpunkt nimmt die App Stunde für Stunde Wind, Wellen und Strömung aus der Vorhersage. Eine andere Abfahrt kann deshalb Route und Fahrzeit deutlich ändern. Reicht ein Windmodell nicht bis zur Ankunft, gibt es dafür kein Ergebnis.'],
   mode: ['Mittlerer Wind oder Böen', 'Mittlerer Wind ist der normale Vorhersagewind. Böen sind die vorhergesagten Windspitzen.',
     'Mit „Böen“ rechnet die App so, als würde der Wind ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert. Für die Fahrzeit ist der mittlere Wind die bessere Wahl. Beide Ergebnisse bleiben gespeichert, bis du die App neu lädst. Umschalten rechnet sie also nicht neu.'],
-  marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.']
+  marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.'],
+  zones: ['Verkehrstrennung und Sperrzonen (Beta)',
+    '<b>Nur Anzeige:</b> Beide Haken blenden Gebiete auf der Karte ein. Das Routing beachtet sie noch nicht, eine Route kann also mitten hindurchführen. Prüfe das selbst und setze bei Bedarf Wegpunkte.',
+    '<b>Violett, Verkehrstrennung:</b> Einbahnwege der Schifffahrt. Pfeile zeigen die Fahrtrichtung, sie erscheinen erst beim Hineinzoomen. Gestrichelt sind die Grenzen, gefüllt ist die Trennzone. Queren sollst du möglichst mit dem Bug im rechten Winkel zur Fahrtrichtung.',
+    '<b>Rot, Sperrzonen:</b> Gebiete, in denen das Befahren verboten ist, zum Beispiel Vogelschutz, Windparks oder Militär. Gestrichelte gelten nur einen Teil des Jahres. Tippe auf ein Gebiet, dann siehst du Name, Grund und Zeitraum, soweit eingetragen. Reine Anker- und Fischverbote, Gebiete mit eingeschränkter Einfahrt und die meisten Schießgebiete fehlen.',
+    '<b>Möglicherweise unzuverlässig:</b> Die Daten sind nicht amtlich. Gebiete können fehlen, falsch liegen oder längst aufgehoben sein, auch Pfeile können falsch sein. Kurzfristige Sperrungen stehen nicht darin. Es gelten nur amtliche Seekarten und die Nautischen Warnnachrichten.',
+    '<b>Herkunft:</b> Freiwillige tragen die Gebiete bei <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ein. Die App holt sie einmal im Monat und bereitet sie auf.{stand} Fehler kann jeder dort verbessern.']
 };
 document.querySelectorAll('.q').forEach(b => b.onclick = () => {
   const [head, ...text] = HELP[b.dataset.help];
   $('helpT').textContent = head;
-  $('helpX').replaceChildren(...text.map(x => { const p = document.createElement('p'); p.innerHTML = x.replace(/(\d) /g, '$1\u00a0'); return p; }));
+  $('helpX').replaceChildren(...text.map(x => { const p = document.createElement('p'); p.innerHTML = x.replace('{stand}', zones ? ' Stand: ' + zones.date.split('-').reverse().join('.') + '.' : '').replace(/(\d) /g, '$1\u00a0'); return p; }));
   $('help').showModal();
 });
 $('bLwl').oninput = mark;
@@ -1012,12 +1071,15 @@ $('go').onclick = startRouting;
 $('fit').onclick = fit;
 $('reset').onclick = () => {
   if (!confirm('Alles zurücksetzen? Route, Polar, Einstellungen und der geladene Wind werden von diesem Gerät gelöscht.')) return;
-  try { [KEY, POLAR, MOTOR].forEach(k => localStorage.removeItem(k)); } catch {}
+  try { [KEY, POLAR, MOTOR, ZONES].forEach(k => localStorage.removeItem(k)); } catch {}
   const done = () => location.replace(location.pathname);
   try { const q = indexedDB.deleteDatabase('windrouting'); q.onsuccess = q.onerror = q.onblocked = done; } catch { done(); }
 };
 $('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
+try { const z = JSON.parse(localStorage.getItem(ZONES)); $('tss').checked = !!z?.[0]; $('stop').checked = !!z?.[1]; } catch {}
+$('tss').onchange = $('stop').onchange = () => { try { localStorage.setItem(ZONES, JSON.stringify([$('tss').checked, $('stop').checked])); } catch {} showZones(); };
+showZones();
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); open(e.dataTransfer.files[0]); });
