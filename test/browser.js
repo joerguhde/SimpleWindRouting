@@ -42,6 +42,8 @@ module.exports = async (level, shots) => {
 
     /* Immer: eine kurze Route von der Datei bis zum Ergebnis */
     await page.goto('http://app/');
+    check(await $('#warning').isVisible() && /keine Tiefen/.test(await $('#warning').innerText()), 'Keine Warnung beim ersten Start'); await page.waitForTimeout(400); await shot('warnung');
+    await page.keyboard.press('Escape'); check(await $('#warning').isVisible(), 'Warnung lässt sich ohne Bestätigen schließen'); await page.click('#warnOk');
     const todo = () => page.evaluate(() => [...document.querySelectorAll('.todo')].filter(e => e.checkVisibility()).map(e => e.id).join()), seen = s => $(s).isVisible();
     check(await todo() === 'polarBtn,gpxBtn' && !await seen('#boatSet') && !await seen('#run'), 'Leerer Start: orange ist ' + await todo());
     check(await $('#tss').isChecked() && await $('#stop').isChecked() && await $('#bPerf').inputValue() === '90', 'Vorgaben: Haken oder Leistung falsch');
@@ -50,7 +52,7 @@ module.exports = async (level, shots) => {
     await shot('leer'); await page.setViewportSize({width: 390, height: 800}); await page.waitForTimeout(300); await shot('leer-handy'); await page.setViewportSize({width: 1180, height: 820});
     await page.uncheck('#tss'); await page.uncheck('#stop');
     await page.evaluate(p => localStorage.setItem('windrouting.polar', JSON.stringify(p)), D.polar);
-    await page.reload();
+    await page.reload(); check(!await $('#warning').isVisible(), 'Warnung kommt nach dem Bestätigen wieder');
     check(await todo() === 'bLwl,gpxBtn' && /Wasserlinienlänge, GPX/.test(await text('#missing')), 'Wasserlinie fehlt: orange ist ' + await todo());
     await page.fill('#bLwl', '11.69'); await page.press('#bLwl', 'Tab'); await shot('boot');
     await page.click('#boat .ready'); check(!await seen('#bLwl') && /11,69 m/.test(await text('#boatShort')), 'Boot klappt nicht zu');
@@ -71,12 +73,12 @@ module.exports = async (level, shots) => {
     await page.click('#go'); await page.waitForFunction(() => /konnten nicht/.test(document.querySelector('#rmsg').innerText)); check(!await $('#results li').count(), 'Zonen fehlen, trotzdem gerechnet'); await page.uncheck('#tss');
     zonesOk = true; const ink = () => page.evaluate(() => { const c = document.querySelector('.leaflet-zones-pane canvas'); if (!c) return 'leer'; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let v = 0, r = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 20) d[i + 2] > d[i] ? v++ : r++; return (v > 200 ? 'violett' : '') + (r > 200 ? 'rot' : ''); });
     await page.check('#tss'); await page.waitForTimeout(300); check(await ink() === 'violett', 'Verkehrstrennung: zu sehen ist ' + await ink());
-    await page.check('#stop'); await page.waitForTimeout(300); check(await ink() === 'violettrot', 'Beide Haken: zu sehen ist ' + await ink()); await shot('zonen');
+    check(!await seen('#msg'), 'Alte Fehlermeldung bleibt stehen'); await page.check('#stop'); await page.waitForTimeout(300); check(await ink() === 'violettrot', 'Beide Haken: zu sehen ist ' + await ink()); await shot('zonen');
     await page.click('#go'); await page.waitForFunction(() => document.querySelector('#results li') || document.querySelector('#loadWind').checkVisibility(), null, {timeout: WAIT});
     if (await seen('#loadWind')) await page.click('#loadWind');   // der Umweg kann einen größeren Ausschnitt brauchen
-    await ready(); check(/Verkehrstrennung und Sperrzonen beachtet/.test(await text('#rmsg')) && /Quert Verkehrstrennung, Bug \d+°/.test(await text('#results')), 'Routing ohne Zonen: ' + await text('#rmsg')); await $('#results').evaluate(e => e.scrollIntoView()); await shot('zonen-route');
+    await ready(); check(/Verkehrstrennung und Sperrzonen beachtet/.test(await text('#rmsg')) && /Quert Verkehrstrennung \(Beta\), Bug \d+°/.test(await text('#results')), 'Routing ohne Zonen: ' + await text('#rmsg')); await $('#results').evaluate(e => e.scrollIntoView()); await shot('zonen-route');
     await page.uncheck('#tss'); check(/Neu rechnen/.test(await text('#rmsg')), 'Haken geändert: kein Hinweis'); await page.waitForTimeout(300); check(await ink() === 'rot', 'Nur Sperrzonen: zu sehen ist ' + await ink());
-    await page.click('#guideOpen'); check(await $('#guide').isVisible(), 'Hilfe öffnet nicht'); await page.click('#guideClose');
+    await page.click('#guideOpen'); check(await $('#guide').isVisible(), 'Hilfe öffnet nicht'); await shot('hilfe'); check(/^mailto:.+@.+\?subject=/.test(await $('#mail').getAttribute('href')) && /JoergUhde73$/.test(await $('#coffee a').getAttribute('href')), 'Feedback oder Kaffee ohne Ziel'); await $('#coffee').scrollIntoViewIfNeeded(); await page.waitForTimeout(300); check(await page.evaluate(() => document.querySelector('#coffee img').naturalWidth > 0), 'QR-Code fehlt'); await shot('kaffee'); await page.click('#guideClose');
     await shot('ipad');
     const wide = () => page.evaluate(() => document.querySelector('#map').clientWidth), narrow = await wide();
     await page.click('#hide'); await page.waitForTimeout(300); check(!await seen('aside') && !await seen('#hide') && await seen('#menu') && await wide() > narrow, 'Leiste klappt nicht ein'); await shot('eingeklappt');
@@ -119,7 +121,7 @@ module.exports = async (level, shots) => {
       await page.reload(); check(await points() === 3, 'Route nach Neuladen weg'); check(!await seen('#bLwl') && !await seen('#list') && await seen('#go'), 'Gespeichertes startet nicht zugeklappt'); check(await $('#stop').isChecked() && !await $('#tss').isChecked(), 'Haken nicht gemerkt');
       const reset = async () => { await page.click('#reset'); await page.waitForTimeout(400); };
       page.once('dialog', d => d.dismiss()); await reset(); check(await points() === 3, 'Abbrechen setzt trotzdem zurück');
-      page.once('dialog', d => d.accept()); await reset(); check(await page.evaluate(() => localStorage.length) === 0 && await points() === 0, 'Zurücksetzen unvollständig'); check(await blank() && await $('#tss').isChecked(), 'Nach Zurücksetzen fehlen Schraffur oder Haken');
+      page.once('dialog', d => d.accept()); await reset(); check(await page.evaluate(() => localStorage.length) === 0 && await points() === 0 && await $('#warning').isVisible(), 'Zurücksetzen unvollständig'); await page.click('#warnOk'); check(await blank() && await $('#tss').isChecked(), 'Nach Zurücksetzen fehlen Schraffur oder Haken');
       if (level > 2) {
         /* Lange Strecke mit allen Modellen */
         await page.evaluate(p => localStorage.setItem('windrouting.polar', JSON.stringify(p)), D.polar);

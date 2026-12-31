@@ -122,12 +122,15 @@ dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog:
 #results .out{grid-row:4;align-self:start}#results summary{min-height:44px}
 #results small{grid-column:1/3;color:var(--soft);font-size:14px}
 .note a{color:inherit}
+.warn{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px;border-radius:8px;background:#fff3c4;font-size:14px}.warn svg{flex:none;width:30px;height:28px}
+#warning{width:min(420px,calc(100vw - 32px));text-align:center;font-size:18px}#warning>svg{width:96px;height:88px}#warning h2{font-size:26px;margin:6px 0 10px}
+#coffee{margin:22px 0;padding:16px;border-radius:12px;background:#ffeef3;text-align:center}#coffee .file{background:#d6245f;border-color:#d6245f;color:#fff;text-decoration:none}#coffee img{display:block;width:150px;margin:14px auto 0;border-radius:8px}
 /* Orange: muss noch ausgefüllt oder gedrückt werden. Der Startknopf wartet, solange Ergebnisse oder das Windangebot da sind */
 label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.todo:enabled{background:var(--todo);border-color:var(--todo);color:var(--ink);font-weight:600}
 .motor input.todo{border-color:var(--todo);box-shadow:0 0 0 2px var(--todo)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.top h1{margin:0}
 [hidden]{display:none!important}
-@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#stage{grid-row:1}aside{padding-top:26px;padding-left:12px;border:0}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#coffee img,#coffee small{display:none}#stage{grid-row:1}aside{padding-top:26px;padding-left:12px;border:0}
 .slim{grid-template-rows:minmax(0,1fr)}#hide{left:calc(50% - 32px);top:100%;width:64px;height:22px;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px}#hide svg{transform:rotate(-90deg)}#hide:before{inset:0 0 -8px}}
 </style>
 </head>
@@ -202,7 +205,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
       <button id="go" type="button" class="main">Routing starten</button>
       <p id="rmsg" role="status" hidden></p>
       <div class="row" id="offer" hidden><button id="loadWind" type="button">Wind laden</button><button id="useOld" type="button">Mit altem Stand rechnen</button></div>
-      <p class="hint" id="pickHint">Modell antippen: Die Karte zeigt seinen Wind.</p>
+      <p class="hint" id="pickHint">Modell antippen: Die Karte zeigt seinen Wind. Strömung und Wellen kommen immer von Météo-France.</p>
       <ul id="results"></ul>
     </div>
   </section>
@@ -211,11 +214,22 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
     <div class="cap"><label class="check"><input id="tss" type="checkbox" checked>Verkehrstrennung beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Verkehrstrennung"><i>i</i></button></div>
     <div class="cap"><label class="check"><input id="stop" type="checkbox" checked>Sperrzonen beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Sperrzonen"><i>i</i></button></div>
-    <p class="note">Das Routing kennt keine Tiefen. Verkehrstrennung und Sperrzonen beachtet es nur mit Haken, die Daten sind nicht amtlich. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+    <p class="warn"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M24 3 45.5 41H2.5Z" fill="#ffcc00" stroke="#12222e" stroke-width="3" stroke-linejoin="round"/><path d="M24 16V28" stroke="#12222e" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="35" r="2.7" fill="#12222e"/></svg><span>Die App kennt keine Tiefen, Gefahrenstellen und Fahrwasser. <b>Nur zur Planung, nicht zur Navigation verwenden!</b></span></p>
+    <p class="note">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, Kanaren auch AEMET</p>
     <p class="note"><a href="kontakt.html">Kontakt, Datenschutz und Rechtliches</a></p>
     <button id="reset" type="button">Alles zurücksetzen</button>
   </footer>
 </aside>
+<dialog id="warning" role="alertdialog" aria-labelledby="warnT" aria-describedby="warnX">
+  <svg viewBox="0 0 48 44" aria-hidden="true"><path d="M24 3 45.5 41H2.5Z" fill="#ffcc00" stroke="#12222e" stroke-width="3" stroke-linejoin="round"/><path d="M24 16V28" stroke="#12222e" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="35" r="2.7" fill="#12222e"/></svg>
+  <h2 id="warnT">Warnung</h2>
+  <div id="warnX">
+    <p>Die App kennt keine Tiefen, Gefahrenstellen, Fahrwasser, Tonnen und Brückenhöhen.</p>
+    <p><b>Nur zur Planung, nicht zur Navigation verwenden!</b></p>
+    <p>Prüfe jede Route auf amtlichen Seekarten.</p>
+  </div>
+  <button id="warnOk" type="button" class="main">Verstanden</button>
+</dialog>
 <dialog id="info2" aria-labelledby="info2h">
   <h2 id="info2h">Woher bekomme ich eine Polar?</h2>
   <p>Die Polar ist eine Tabelle mit der Bootsgeschwindigkeit je Windstärke und Windwinkel. Ist dein Boot nicht dabei, nimm ein möglichst ähnliches.</p>
@@ -230,52 +244,55 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </dialog>
 <dialog id="guide" aria-labelledby="guideT">
   <h2 id="guideT" tabindex="-1" autofocus>So geht es</h2>
-  <p>Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für dein Segelboot. Orange heißt: Das fehlt noch oder ist als Nächstes dran.</p>
   <ol>
-    <li><b>Boot:</b> Lade zuerst eine Polar. Sie sagt, wie schnell dein Boot bei welchem Wind segelt. Woher du eine bekommst, steht hinter dem i daneben. Dann erscheinen die Werte für Segeln und Motor. Trage die Wasserlinienlänge ein, alle anderen sind vorbelegt.</li>
-    <li><b>Track:</b> Importiere eine GPX-Datei mit Start und Ziel, zum Beispiel aus Orca. Weniger Wegpunkte sind besser, denn die App fährt jeden an. Die Nummern auf der Karte entsprechen der Liste, dort löschst du Überflüssige mit ×. Liegen Punkte dicht, zoome hinein, um alle Nummern zu sehen. Zum Verschieben hältst du den Finger etwa eine halbe Sekunde auf einen Punkt, bis er orange wird, und ziehst ihn dann. Das Ergebnis wird dabei zurückgesetzt, „Rückgängig“ macht es ungeschehen. Deine GPX-Datei bleibt unverändert. Zwischen zwei Punkten müssen mindestens 3 sm liegen.</li>
-    <li><b>Windrouting:</b> Wähle die Abfahrt und starte. Hier stellst du auch „Weniger Manöver“ und die Reffs ein. Fehlt aktueller Wind, erscheint „Wind laden“. Solange sich der Kreis dreht, rechnet die App noch. Lange Strecken können einige Minuten dauern.</li>
-    <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Die Routen sind zu Kurven gerundet, wo es keine Zeit kostet und das Land weit genug weg ist. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Tippst du auf den farbigen Namen eines Modells, zeigt die Karte seinen Wind. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Der Bug des Boots zeigt in Fahrtrichtung. Ein Kegel auf der Route ist eine Wende, seine Spitze liegt auf dem Wendepunkt. Ein Punkt ist eine Halse. Dünn gepunktet heißt Motor.</li>
-    <li><b>Reffen:</b> Ein weißer Querstrich auf der Route heißt 1. Reff, zwei dicht hintereinander heißen 2. Reff. Ab welchem Wind, stellst du beim Windrouting ein. In der Liste steht, wie lange du mit welchem Reff segelst.</li>
-    <li><b>Exportieren:</b> Das Rechteck mit dem Pfeil gibt die Route dieses Modells als GPX weiter, zum Beispiel an Orca oder Navionics. Fehlt deine App im Teilen-Menü, sichere die Datei in „Dateien“ und teile sie von dort. Die Datei enthält nur den Weg, ohne Zeiten, Reffs und Manöver. Unnötige Punkte fallen weg, der Weg ändert sich dabei höchstens um 0,02 sm. Prüfe die Route vor der Fahrt auf der Seekarte.</li>
+    <li><b>Boot:</b> Polar laden, die Tabelle mit der Fahrt deines Boots je Wind und Winkel. Dann die Wasserlinienlänge eintragen. Alle anderen Werte sind vorbelegt.</li>
+    <li><b>Track:</b> GPX mit Start und Ziel importieren. Weniger Wegpunkte sind besser, denn die App fährt jeden an.</li>
+    <li><b>Windrouting:</b> Abfahrt wählen, starten und bei Bedarf Wind laden. Lange Strecken können einige Minuten rechnen.</li>
+    <li><b>Vergleichen:</b> Jedes Wettermodell ergibt eine eigene Route. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich.</li>
+    <li><b>Exportieren:</b> Die GPX-Datei passt zum Beispiel zu Orca und Navionics. Sie enthält nur den Weg, ohne Zeiten, Reffs und Manöver. Fehlt deine App im Teilen-Menü, sichere die Datei in „Dateien“ und teile sie von dort.</li>
   </ol>
-  <p><b>Mehr Platz:</b> Boot und Track klappst du mit „Fertig“ oder einem Tipp auf die Kopfzeile zu und wieder auf. Der Doppelpfeil am Rand blendet die ganze Leiste aus, das Menü-Symbol auf der Karte holt sie zurück. Ein oranger Punkt daran heißt: Es gibt noch kein Ergebnis.</p>
+  <h2>So rechnet die App</h2>
+  <ul>
+    <li><b>Route:</b> Gesucht wird der schnellste Weg nach Polar, Wind, Wellen und Strömung, Stunde für Stunde ab der Abfahrt. Eine Wende oder Halse kostet 60 Sekunden.</li>
+    <li><b>Küste:</b> Die Route hält möglichst 0,3 sm Abstand, an engen Stellen weniger.</li>
+    <li><b>Wind:</b> Je nach Gebiet rechnen zwei bis fünf Modelle.</li>
+    <li><b>Wellen und Strömung:</b> Sie kommen für alle Routen von Météo-France, im Raster von rund 8 km. Gezeitenstrom ist enthalten, in Engstellen aber oft zu schwach.</li>
+    <li><b>Enge Durchfahrten:</b> Kreuzschläge zeichnet die App dort nicht, sie rechnet sie pauschal ein.</li>
+  </ul>
   <h2>Windpfeile lesen</h2>
-  <p>Das Ende mit den Strichen zeigt, woher der Wind kommt. Die Striche ergeben zusammen die Windstärke, gerundet auf 5 kn. Die Farbe gehört zum Wettermodell. In den Beispielen kommt der Wind von links, also aus Westen.</p>
+  <p>Das Ende mit den Strichen zeigt, woher der Wind kommt. In den Beispielen weht er aus Westen. Die Stärke ist auf 5 kn gerundet.</p>
   <div class="wind"><span><canvas data-kn="0"></canvas>unter 2,5 kn</span><span><canvas data-kn="5"></canvas>5 kn</span><span><canvas data-kn="10"></canvas>10 kn</span><span><canvas data-kn="15"></canvas>15 kn</span><span><canvas data-kn="25"></canvas>25 kn</span><span><canvas data-kn="50"></canvas>50 kn</span></div>
-  <p>Ein halber Strich steht für 5 kn, ein ganzer für 10 kn, ein Dreieck für 50 kn.</p>
   <table class="bft"><caption>Knoten in Beaufort</caption><thead><tr><th scope="col">kn</th><th scope="col">Bft</th><th scope="col">kn</th><th scope="col">Bft</th></tr></thead><tbody><tr><td>unter 1</td><td>0</td><td>28–33</td><td>7</td></tr><tr><td>1–3</td><td>1</td><td>34–40</td><td>8</td></tr><tr><td>4–6</td><td>2</td><td>41–47</td><td>9</td></tr><tr><td>7–10</td><td>3</td><td>48–55</td><td>10</td></tr><tr><td>11–16</td><td>4</td><td>56–63</td><td>11</td></tr><tr><td>17–21</td><td>5</td><td>ab 64</td><td>12</td></tr><tr><td>22–27</td><td>6</td><td></td><td></td></tr></tbody></table>
   <h2>Kanaren: das Modell AEMET</h2>
-  <p>Auf den Kanaren kommt ein feines Modell mit 2,5 km Raster vom spanischen Wetterdienst AEMET dazu. Es zeigt die Düsen zwischen den Inseln und die Windschatten dahinter. Du musst nichts importieren: „Wind laden“ holt es mit.</p>
+  <p>Das feine Modell des spanischen Wetterdienstes zeigt Düsen und Windschatten zwischen den Inseln. Es reicht höchstens zwei Tage. Die Windstärke ist aus Farbstufen zurückgerechnet: 1 bis 2 kn Abweichung sind normal, Spitzen eher zu niedrig. Dicht hinter hohen Inseln kann die Windrichtung falsch sein. Ist die Datei veraltet oder reicht die Route über das Gebiet hinaus, fehlt das Modell.</p>
+  <h2>Grenzen der App</h2>
   <ul>
-    <li><b>Reichweite:</b> höchstens zwei Tage, es passt also für Etappen zwischen den Inseln. Kommst du später an, steht dort „Kein Ergebnis“.</li>
-    <li><b>Genauigkeit:</b> AEMET veröffentlicht die Windstärke nur in Farbstufen von gut 5 kn. Die App schätzt die Werte dazwischen. Abweichungen von 1 bis 2 kn sind normal, Spitzen in den Düsen können etwas zu niedrig sein.</li>
-    <li><b>Windrichtung:</b> stammt vom selben Modell, aber nur alle 12 sm ein Wert. Dicht hinter hohen Inseln kann sie falsch sein.</li>
-    <li><b>Aktualität:</b> Alle zwei Stunden wird automatisch nach einem neuen Lauf geschaut. Wann der letzte kam, steht unter „Modelldaten“ bei „Verfügbar seit“.</li>
-    <li><b>AEMET fehlt:</b> Dann war die Datei veraltet oder nicht erreichbar, oder deine Route reicht über das Gebiet der Kanaren hinaus. Die anderen Modelle rechnen trotzdem.</li>
-  </ul>
-  <h2>Was die App nicht kann</h2>
-  <ul>
-    <li>Beim Routing kennt sie keine Wassertiefen und Felsen. Verkehrstrennungsgebiete und Sperrzonen beachtet sie nur, solange unten in der Leiste die Haken gesetzt sind. Die Daten sind nicht amtlich und können fehlen. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
-    <li>Die Küste ist vereinfacht. Routen halten möglichst 0,3 sm Abstand, an engen Stellen weniger.</li>
-    <li><b>Watt und Gezeiten:</b> Die App kennt nur die Küstenlinie bei Hochwasser. In der Nordsee, im Kanal und am Atlantik kann eine Route über Flächen führen, die bei Ebbe trockenfallen. Ziehe dort Wegpunkte ins Fahrwasser. Gezeitenstrom ist eingerechnet, in Engstellen aber oft zu schwach. Wasserstände fehlen.</li>
-    <li>Sie rechnet für ganz Europas Küsten: von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen. Solange kein Track geladen ist, ist auf der Karte alles schraffiert, wofür Daten fehlen.</li>
-    <li>Kanäle wie der Nord-Ostsee-Kanal oder der Kanal von Korinth und die Höhe von Brücken sind nicht berücksichtigt.</li>
-    <li>In sehr engen Durchfahrten wie den Dardanellen zeichnet sie keine Kreuzschläge, sondern rechnet sie pauschal ein. In Schären und Fjorden kann das Rechnen deutlich länger dauern.</li>
-    <li>Wind, Wellen und Strömung sind Vorhersagen in einem groben Raster. Böen am Kap, Düsen und Hafeneinfahrten fehlen.</li>
+    <li><b>Auf See:</b> Tiefen, Gefahrenstellen, Fahrwasser, Tonnen und Brückenhöhen kennt sie nicht. Kanäle wie der Nord-Ostsee-Kanal fehlen.</li>
+    <li><b>Watt:</b> Sie kennt nur die Küstenlinie bei Hochwasser. Routen können über Flächen führen, die trockenfallen. Ziehe dort Wegpunkte ins Fahrwasser.</li>
+    <li><b>Verkehrstrennung und Sperrzonen (Beta):</b> Die Daten sind nicht amtlich und unvollständig.</li>
+    <li><b>Vorhersage:</b> Das Raster ist grob. Kap-Effekte, Düsen und Hafeneinfahrten fehlen oft.</li>
+    <li><b>Gebiet:</b> Europas Küsten von den Kanaren bis Tromsø und bis zur Türkei. Azoren, Island und das östliche Schwarze Meer fehlen.</li>
   </ul>
   <h2>Wenn etwas nicht klappt</h2>
   <ul>
-    <li><b>Großer Umweg:</b> Die App meidet Durchfahrten, die schmaler als etwa 0,6 sm sind, solange es einen anderen Weg gibt. Ziehe einen Wegpunkt hinein, wenn du durchfahren willst.</li>
-    <li><b>„Kein Ergebnis“:</b> Die Vorhersage dieses Modells endet vor der Ankunft. Andere Modelle reichen weiter, oder du wählst eine frühere Abfahrt.</li>
-    <li><b>„Keinen erlaubten Weg“:</b> Ein Verkehrstrennungsgebiet versperrt den Weg, zum Beispiel in der Straße von Messina, wo man es nicht im rechten Winkel queren kann. Setze einen Wegpunkt anders oder nimm den Haken heraus.</li>
-    <li><b>„Wegpunkte liegen zu dicht“:</b> Lösche Wegpunkte, bis alle mindestens 3 sm auseinanderliegen.</li>
+    <li><b>Großer Umweg:</b> Die App meidet Durchfahrten unter etwa 0,6 sm Breite, solange es einen anderen Weg gibt. Setze einen Wegpunkt hinein.</li>
+    <li><b>„Kein Ergebnis“:</b> Die Vorhersage endet vor der Ankunft. Nimm ein anderes Modell oder eine frühere Abfahrt.</li>
+    <li><b>Kein erlaubter Weg:</b> Ein Verkehrstrennungsgebiet lässt sich nicht im rechten Winkel queren, zum Beispiel in der Straße von Messina. Versetze einen Wegpunkt oder nimm den Haken heraus.</li>
     <li><b>Polar wird nicht gelesen:</b> Es muss eine Texttabelle sein (.pol, .csv oder .txt), kein PDF oder Excel.</li>
-    <li><b>Neu anfangen:</b> „Alles zurücksetzen“ ganz unten in der Leiste löscht Route, Polar, Einstellungen und Wind von deinem Gerät.</li>
-    <li><b>App vom Home-Bildschirm:</b> Dort musst du Route und Polar eventuell noch einmal laden, weil sie getrennt vom Browser speichert.</li>
+    <li><b>App vom Home-Bildschirm:</b> Sie speichert getrennt vom Browser. Lade Route und Polar dort noch einmal.</li>
   </ul>
   <h2>Bitte sparsam laden</h2>
-  <p>Die Wetterdaten kommen kostenlos von Open-Meteo, auf den Kanaren zusätzlich vom spanischen Wetterdienst AEMET. Erlaubt sind 10.000 Abfragen am Tag je Internetanschluss, einmal Laden braucht bis zu 570. Das reicht für rund 17 Ladungen am Tag, und im Bord- oder Hafen-WLAN teilen sich alle dieses Kontingent. Geladener Wind bleibt gespeichert. Nach einer Stunde fragt die App, ob du neu laden willst, oft reicht der alte Stand.</p>
+  <p>Die Wetterdaten sind kostenlos, aber begrenzt: Sie reichen für rund 17 Ladungen am Tag je Internetanschluss. Im Bord- oder Hafen-WLAN teilen sich alle dieses Kontingent. Geladener Wind bleibt gespeichert, oft reicht der alte Stand.</p>
+  <h2>Feedback</h2>
+  <p>Windrouting ist ein privates Projekt. Über Verbesserungswünsche, Anregungen und Fehlerbeschreibungen freue ich mich sehr. Bei Fehlern helfen mir Strecke, Abfahrt, Gerät und ein Bildschirmfoto.</p>
+  <p><a id="mail" class="file light">E-Mail an Jörg schreiben</a></p>
+  <section id="coffee" aria-labelledby="coffeeT">
+    <h2 id="coffeeT"><span aria-hidden="true">❤️</span> Gefällt dir die App?</h2>
+    <p>Dann spendier mir gerne einen Kaffee! <span aria-hidden="true">☕</span> Ich freue mich über jede Tasse, sie hält mich beim Programmieren wach. Die App ist kostenlos, der Kaffee ist freiwillig.</p>
+    <p>Danke dir, und immer eine Handbreit Wasser unterm Kiel! <span aria-hidden="true">⛵💙</span><br>Jörg</p>
+    <a class="file" href="https://www.paypal.me/JoergUhde73" target="_blank" rel="noopener">Kaffee spendieren mit PayPal</a>
+    <img src="paypal.png" alt="QR-Code für PayPal" loading="lazy"><small>Oder mit dem Handy scannen</small>
+  </section>
   <button type="button" id="guideClose">Schließen</button>
 </dialog>
 <dialog id="help" aria-labelledby="helpT">
@@ -502,6 +519,7 @@ const showZones = async () => {
       zones = {date: d.date, lines};
       map.on('moveend', drawArrows);
     }
+    if ($('msg').textContent === NOZONES) say('');
     $('tss').checked ? tssLayer.addTo(map) : tssLayer.remove();
     $('stop').checked ? stopLayer.addTo(map) : stopLayer.remove();
     drawArrows();
@@ -958,7 +976,7 @@ const sailAll = async (plan, dep, me) => {
         if (t >= 60) { const e = document.createElement('b'); e.textContent = n + '. Reff ' + span(t * 1000); x.append(document.createElement('br'), e); }
       }
       // Querungen von Einbahnwegen mit dem Kurs, den der Bug dabei hält
-      if (res.cross.length) { const e = document.createElement('b'), dirs = [...new Set(res.cross.map(c => (Math.round(c.dir) + 360) % 360 + '°'))]; e.textContent = 'Quert Verkehrstrennung, Bug ' + dirs.join(', '); x.append(document.createElement('br'), e); }
+      if (res.cross.length) { const e = document.createElement('b'), dirs = [...new Set(res.cross.map(c => (Math.round(c.dir) + 360) % 360 + '°'))]; e.textContent = 'Quert Verkehrstrennung (Beta), Bug ' + dirs.join(', '); x.append(document.createElement('br'), e); }
       if (res.motor >= 60) x.append(document.createElement('br'), 'Davon unter Motor ' + span(res.motor * 1000));
       if (map) {
         const ll = res.pts.map(q => [q.lat, q.lon]);
@@ -1034,44 +1052,34 @@ $('polarFile').onchange = async e => {
   } catch (err) { showPolar(err.message); }
 };
 const HELP = {
-  bLwl: ['Wasserlinienlänge', 'Länge des Rumpfs an der Wasserlinie, nicht die Gesamtlänge.',
-    'Du findest sie im Datenblatt oder bei <a href="https://sailboatperformance.com/sailboats" target="_blank" rel="noopener">Sailboat Performance</a>: Boot öffnen, dann „Specifications“, „Hull and dimensions“, „Waterline length“. Steht der Wert dort in Fuß (ft), nimm ihn mal 0,305. Beispiel: 38,4 ft sind 11,7 m.',
-    'Sie bestimmt, wie stark Wellen bremsen: Dieselbe Welle bremst ein kurzes Boot mehr als ein langes. Auf die Fahrt bei glattem Wasser hat sie keinen Einfluss, die steht in der Polar.'],
-  bWave: ['Wellenbremse', 'Wie stark Wellen das Boot bremsen, unter Segeln und unter Motor. 100 % ist die normale Rechnung, 50 % die halbe Wirkung, 0 % schaltet sie aus.',
-    'Hohe Wellen bremsen mehr als niedrige und kurze mehr als lange. Von vorn wirken sie am stärksten, von achtern gar nicht. Beispiel: 1,5 m Welle mit 4,5 s Periode genau von vorn kostet bei 11,69 m Wasserlinie rund 16 % Fahrt. Mehr als 50 % zieht die App nie ab.'],
-  bPerf: ['Leistung der Polar', 'Wie viel von der Polar dein Boot wirklich schafft. Polaren gelten für ideale Bedingungen, eine beladene Fahrtenyacht ist meist langsamer. Voreingestellt sind 90 %, 100 % lässt die Polar unverändert.',
-    'Der Wert gilt für jeden Wind und jeden Winkel unter Segeln: Bei 85 % werden aus 7 kn rund 6 kn. Auf die Fahrt unter Motor wirkt er nicht. Zum Einstellen vergleichst du berechnete und echte Fahrzeiten.'],
-  bNight: ['Leistung bei Nacht', 'Wie schnell du nachts segelst, zum Beispiel weil du früher reffst. 100 % heißt so schnell wie am Tag.',
-    'Der Wert kommt zur Leistung der Polar dazu: Bei 85 % und 60 % bleiben nachts 51 % der Polar. Als Nacht gilt die Zeit vom Ende der astronomischen Abenddämmerung bis zum Beginn der Morgendämmerung, also wenn die Sonne mehr als 18 Grad unter dem Horizont steht. Die App berechnet das für Ort und Datum.',
-    'Auf die Fahrt unter Motor wirkt er nicht. Weil du nachts langsamer segelst, springt der Motor aber eher an.'],
-  bReef1: ['1. Reff ab', 'Ab diesem wahren Wind zeigt die Karte das 1. Reff: ein weißer Querstrich auf der Route. Es zählt der Wind, mit dem du rechnest. Schaltest du auf „Böen“, sind es also die Böen.',
-    'Ausgerefft wird erst, wenn der Wind 2 kn unter die Grenze fällt. Pausen unter 30 Minuten zwischen zwei Reffs bleiben gerefft, sonst würde die Anzeige ständig wechseln.',
-    'Route und Fahrzeit ändern sich dadurch nicht, denn Polaren gehen in der Regel davon aus, dass du passend gerefft hast. Die Anzeige ist eine Planungshilfe: Wann du reffst, entscheidest du an Bord.'],
-  bReef2: ['2. Reff ab', 'Ab diesem wahren Wind zeigt die Karte das 2. Reff: zwei weiße Querstriche dicht hintereinander. Der Wert muss über dem des 1. Reffs liegen.',
-    'Am Wind spürt das Rigg mehr, als hier steht: Bei 15 kn wahrem Wind sind es am Wind etwa 20 kn scheinbarer Wind. Vor dem Wind ist es weniger, dort zeigt die App das Reff eher zu früh.'],
-  bMore: ['Weniger Manöver', 'So viel länger darf die Fahrt dauern, wenn dafür Wenden oder Halsen wegfallen. Bei 3 % sind das auf 10 Stunden höchstens 18 Minuten. 0 % nimmt immer die schnellste Route.',
-    'Die App sucht zuerst die schnellste Route und dann die mit den wenigsten Manövern, die noch in diesem Rahmen liegt. Im Ergebnis steht zum Beispiel „3 statt 6 Manöver, +2,1 % Zeit“. Jedes Manöver kostet in der Rechnung 60 Sekunden.',
-    'Mit diesem Wert rechnet die App länger. Kreuzschläge in Engstellen werden pauschal eingerechnet und nicht mitgezählt.'],
-  mLimit: ['Motor an unter', 'Liegt die Fahrt unter Segeln unter diesem Wert, rechnet die App nach der eingestellten Wartezeit mit Motor. 0 kn schaltet den Motor ganz aus.',
-    'Es zählt die Fahrt durchs Wasser in Richtung des nächsten Wegpunkts, nach Abzug von Leistung, Nacht und Wellen. Ist sie wieder höher, segelt das Boot weiter. Motorstrecken sind auf der Karte dünn gepunktet.'],
-  mAfter: ['Motor an nach', 'So lange muss die Fahrt unter Segeln unter der Grenze liegen, bevor der Motor angeht. Bis dahin segelt das Boot langsam weiter.',
-    'Bei 0 min geht der Motor sofort an. Ein hoher Wert bedeutet mehr Segeln, aber bei Flaute eine spätere Ankunft.'],
-  mSpeed: ['Fahrt unter Motor', 'Marschfahrt durchs Wasser, wenn der Motor läuft.',
-    'Mit dieser Fahrt rechnet die App auf allen Motorstrecken. Wellen und Strömung wirken auch hier, die Polar und ihre Prozentwerte nicht.'],
-  dep: ['Abfahrt', 'Datum und Uhrzeit, zu der du am Start losfährst. Voreingestellt ist jetzt.',
-    'Ab diesem Zeitpunkt nimmt die App Stunde für Stunde Wind, Wellen und Strömung aus der Vorhersage. Eine andere Abfahrt kann deshalb Route und Fahrzeit deutlich ändern. Reicht ein Windmodell nicht bis zur Ankunft, gibt es dafür kein Ergebnis.'],
-  mode: ['Mittlerer Wind oder Böen', 'Mittlerer Wind ist der normale Vorhersagewind. Böen sind die vorhergesagten Windspitzen.',
-    'Mit „Böen“ rechnet die App so, als würde der Wind ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert. Für die Fahrzeit ist der mittlere Wind die bessere Wahl. Beide Ergebnisse bleiben gespeichert, bis du die App neu lädst. Umschalten rechnet sie also nicht neu.'],
-  marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.'],
+  bLwl: ['Wasserlinienlänge', 'Nicht die Gesamtlänge. Du findest sie im Datenblatt oder bei <a href="https://sailboatperformance.com/sailboats" target="_blank" rel="noopener">Sailboat Performance</a> unter „Specifications“, „Hull and dimensions“, „Waterline length“. Fuß mal 0,305 ergibt Meter.',
+    'Sie bestimmt nur, wie stark Wellen bremsen: ein kurzes Boot mehr als ein langes.'],
+  bWave: ['Wellenbremse', '100 % ist die normale Rechnung, 0 % schaltet sie aus. Sie wirkt unter Segeln und unter Motor.',
+    'Hohe, kurze Wellen von vorn bremsen am stärksten, von achtern gar nicht. Beispiel: 1,5 m Welle mit 4,5 s Periode genau von vorn kostet bei 11,7 m Wasserlinie rund 16 % Fahrt. Mehr als 50 % zieht die App nie ab.'],
+  bPerf: ['Leistung der Polar', 'Polaren gelten für ideale Bedingungen, eine beladene Fahrtenyacht ist meist langsamer. Vorgabe sind 90 %. Zum Einstellen vergleichst du berechnete und echte Fahrzeiten.',
+    'Der Wert gilt nur unter Segeln, nicht unter Motor.'],
+  bNight: ['Leistung bei Nacht', 'Für alle, die nachts früher reffen. Der Wert kommt zur Leistung der Polar dazu: Bei 90 % und 60 % bleiben nachts 54 % der Polar.',
+    'Als Nacht gilt die astronomische Nacht, also wenn die Sonne mehr als 18° unter dem Horizont steht. Unter Motor wirkt der Wert nicht, der Motor springt nachts dadurch aber eher an.'],
+  bReef1: ['1. Reff ab', 'Es zählt der wahre Wind, mit dem du rechnest, bei „Böen“ also die Böen. Ausgerefft wird erst 2 kn darunter, Pausen unter 30 Minuten bleiben gerefft.',
+    'Das ist nur eine Anzeige. Route und Fahrzeit ändern sich nicht, weil Polaren in der Regel schon passend gerefft gelten.'],
+  bReef2: ['2. Reff ab', 'Der Wert muss über dem des 1. Reffs liegen.',
+    'Am Wind spürt das Rigg mehr: Aus 15 kn wahrem Wind werden dort etwa 20 kn scheinbarer. Vor dem Wind ist es weniger, dort zeigt die App das Reff eher zu früh.'],
+  bMore: ['Weniger Manöver', 'So viel länger darf die Fahrt dauern, wenn dafür Wenden oder Halsen wegfallen. Bei 3 % sind das auf 10 Stunden höchstens 18 Minuten. 0 % nimmt immer die schnellste Route und rechnet kürzer.',
+    'Kreuzschläge in Engstellen zählt die App nicht mit.'],
+  mLimit: ['Motor an unter', '0 kn schaltet den Motor ganz aus.',
+    'Es zählt die Fahrt durchs Wasser entlang des kürzesten Wegs, nach Abzug von Leistung, Nacht und Wellen. Ist sie wieder höher, segelt das Boot weiter.'],
+  mAfter: ['Motor an nach', 'So lange muss die Fahrt unter der Grenze liegen, bevor der Motor angeht. In Verkehrstrennungsgebieten geht er sofort an.'],
+  mSpeed: ['Fahrt unter Motor', 'Marschfahrt durchs Wasser. Wellen und Strömung kommen dazu, die Polar und ihre Prozentwerte nicht.'],
+  dep: ['Abfahrt', 'Voreingestellt ist jetzt. Eine andere Abfahrt kann Route und Fahrzeit deutlich ändern. Endet die Vorhersage eines Modells vor der Ankunft, gibt es dafür kein Ergebnis.'],
+  mode: ['Mittlerer Wind oder Böen', 'Für die Fahrzeit ist der mittlere Wind die bessere Wahl. Mit „Böen“ rechnet die App, als würde es ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert.'],
+  marks: ['Seezeichen anzeigen', 'Tonnen und Leuchtfeuer von OpenSeaMap, nicht amtlich. Das Routing kennt sie nicht.'],
   zones: ['Verkehrstrennung und Sperrzonen (Beta)',
-    '<b>Haken gesetzt:</b> Die Karte zeigt die Gebiete, und das Routing beachtet sie. Beide sind von Anfang an gesetzt. Ohne Haken führt die Route einfach hindurch. Änderst du einen Haken, tippe danach auf „Neu rechnen“.',
-    '<b>So quert die Route:</b> Einbahnwege und Trennzone nur mit dem Bug im rechten Winkel zur Fahrtrichtung, höchstens 10° daneben. Eine Strömung ist eingerechnet, die Abdrift durch Wind nicht. Ist das Boot dort unter Segeln zu langsam, läuft gleich der Motor, falls er eingestellt ist. Sonst geht es außen herum. Im Ergebnis steht, auf welchem Kurs der Bug beim Queren liegt.',
-    '<b>Sperrzonen</b> umfährt die Route wie Land. Zeitweise Sperrungen zählen nur, wenn sie in die Woche ab der Abfahrt fallen. Liegt ein Wegpunkt in einer Zone, beachtet die App diese Zone nicht und sagt es dir.',
-    '<b>Violett, Verkehrstrennung:</b> Einbahnwege der Schifffahrt. Pfeile zeigen die Fahrtrichtung, sie erscheinen erst beim Hineinzoomen. Gestrichelt sind die eingetragenen Grenzen, gefüllt ist die Trennzone. Längs in einem Einbahnweg fährt die Route nie, auch nicht in Fahrtrichtung. Wo Breite und Grenzen in den Daten fehlen, beachtet sie den Weg nicht.',
-    '<b>Gepunktet, berechnete Außengrenze:</b> Fehlt die Außengrenze in den Daten, schätzt die App sie aus dem Abstand zwischen Trennzone und Pfeilen. Ein Zuschlag von 30 %, mindestens 0,2 sm, sorgt dafür, dass sie fast immer weiter außen liegt als die echte. Garantiert ist das nicht.',
-    '<b>Rot, Sperrzonen:</b> Gebiete, in denen das Befahren verboten ist, zum Beispiel Vogelschutz, Windparks oder Militär. Gestrichelte gelten nur einen Teil des Jahres. Tippe auf ein Gebiet, dann siehst du Name, Grund und Zeitraum, soweit eingetragen. Reine Anker- und Fischverbote, Gebiete mit eingeschränkter Einfahrt und die meisten Schießgebiete fehlen.',
-    '<b>Möglicherweise unzuverlässig:</b> Die Daten sind nicht amtlich. Gebiete können fehlen, falsch liegen oder längst aufgehoben sein, auch Pfeile können falsch sein. Kurzfristige Sperrungen stehen nicht darin. Es gelten nur amtliche Seekarten und die Nautischen Warnnachrichten.',
-    '<b>Herkunft:</b> Freiwillige tragen die Gebiete bei <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ein. Die App holt sie einmal im Monat und bereitet sie auf.{stand} Fehler kann jeder dort verbessern.']
+    '<b>Vorsicht, unvollständig:</b> Die Daten sind nicht amtlich. Gebiete können fehlen, falsch liegen oder aufgehoben sein. Es gelten nur amtliche Seekarten und die Nautischen Warnnachrichten.',
+    '<b>Mit Haken</b> zeigt die Karte die Gebiete, und das Routing beachtet sie. Nach einer Änderung neu rechnen.',
+    '<b>Verkehrstrennung, violett:</b> Die Route quert Einbahnwege und Trennzone nur mit dem Bug im rechten Winkel, höchstens 10° daneben. Strömung ist eingerechnet, Abdrift durch Wind nicht. Geht das unter Segeln zu langsam, läuft gleich der Motor, falls eingestellt. Sonst geht es außen herum. Längs fährt die Route nie.',
+    '<b>Linien:</b> Pfeile erscheinen erst beim Hineinzoomen. Gestrichelt ist eine eingetragene Grenze, gepunktet eine berechnete. Berechnete liegen mit Zuschlag fast immer weiter außen als die echten. Fehlen Grenzen und Trennzone, beachtet das Routing den Weg nicht.',
+    '<b>Sperrzonen, rot:</b> Die Route umfährt nur echte Einfahrverbote. Reine Anker- und Fischverbote, eingeschränkte Einfahrt und die meisten Schießgebiete fehlen. Gestrichelte gelten nur einen Teil des Jahres und zählen, wenn sie in die Woche ab der Abfahrt fallen. Liegt ein Wegpunkt in einer Zone, beachtet die App diese nicht und sagt es dir. Tippe auf ein Gebiet für Einzelheiten.',
+    '<b>Herkunft:</b> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, einmal im Monat erneuert.{stand}']
 };
 document.querySelectorAll('.q').forEach(b => b.onclick = () => {
   const [head, ...text] = HELP[b.dataset.help];
@@ -1086,6 +1094,13 @@ for (const id of ['boat', 'track']) {
 }
 const slim = on => { document.body.classList.toggle('slim', on); $(on ? 'menu' : 'hide').focus(); };
 $('hide').onclick = () => slim(true); $('menu').onclick = () => slim(false);
+// Warnung beim ersten Start, bis sie bestätigt ist; Adresse kodiert wie auf der Kontaktseite
+const WARNED = 'windrouting.warned';
+let warnedBefore = false; try { warnedBefore = !!localStorage.getItem(WARNED); } catch {}
+$('warning').oncancel = e => e.preventDefault();
+$('warnOk').onclick = () => { try { localStorage.setItem(WARNED, 1); } catch {} $('warning').close(); };
+if (!warnedBefore) $('warning').showModal();
+$('mail').href = 'mailto:' + [...atob('dGVuLmVuaWxuby1lZGh1QGduaXR1b3Jkbml3')].reverse().join('') + '?subject=' + encodeURIComponent('Windrouting: Feedback');
 $('guideOpen').onclick = () => { $('guide').showModal(); $('guide').scrollTop = 0; };
 $('guideClose').onclick = () => $('guide').close();
 $('guide').onclick = e => { if (e.target === $('guide')) $('guide').close(); };
@@ -1113,7 +1128,7 @@ $('go').onclick = startRouting;
 $('fit').onclick = fit;
 $('reset').onclick = () => {
   if (!confirm('Alles zurücksetzen? Route, Polar, Einstellungen und der geladene Wind werden von diesem Gerät gelöscht.')) return;
-  try { [KEY, POLAR, MOTOR, ZONES].forEach(k => localStorage.removeItem(k)); } catch {}
+  try { [KEY, POLAR, MOTOR, ZONES, WARNED].forEach(k => localStorage.removeItem(k)); } catch {}
   const done = () => location.replace(location.pathname);
   try { const q = indexedDB.deleteDatabase('windrouting'); q.onsuccess = q.onerror = q.onblocked = done; } catch { done(); }
 };

@@ -6,7 +6,9 @@ Simple wind routing web app in addition to a navigation app like Orca or Navioni
 
 Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Die App läuft im Browser, ist für das iPad gemacht und braucht kein Konto.
 
-> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse und Verkehrsregeln berücksichtigt das Routing nicht. Verkehrstrennungsgebiete und Sperrzonen beachtet es, solange die Haken gesetzt sind (Beta), aber nach nicht amtlichen Daten. Prüfe jede Route auf einer Seekarte.
+> [!WARNING]
+> **Die App kennt keine Tiefen, Gefahrenstellen, Fahrwasser, Tonnen und Brückenhöhen. Nur zur Planung, nicht zur Navigation verwenden!**
+> Verkehrstrennungsgebiete und Sperrzonen beachtet sie (Beta), aber nach unvollständigen, nicht amtlichen Daten. Prüfe jede Route auf amtlichen Seekarten.
 
 ![Drei Routen von Paros nach Lavrio](bild.png)
 
@@ -21,7 +23,7 @@ Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Di
 
 Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Home-Bildschirm: in Safari „Teilen“, dann „Zum Home-Bildschirm“.
 
-**Gebiet:** Europas Küsten von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen. Solange kein Track geladen ist, schraffiert die Karte alles, wofür Daten fehlen.
+**Gebiet:** Europas Küsten von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren, Island und das östliche Schwarze Meer fehlen. Solange kein Track geladen ist, schraffiert die Karte alles, wofür Daten fehlen.
 
 **Gezeitenreviere:** Die App kennt nur die Küstenlinie bei Hochwasser. Routen können über Watt führen. Es hilft, Wegpunkte ins Fahrwasser zu ziehen.
 
@@ -43,6 +45,7 @@ Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist ora
 - **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren. Knicke werden danach zu Kurven gerundet, wo das keine Zeit kostet. Wenden und Halsen bleiben Knicke.
 - **Fahrt:** Polar mal eingestellte Leistung (Standard 90 %), in der astronomischen Nacht zusätzlich mal Nachtleistung.
 - **Manöver:** Wende und Halse kosten je 60 Sekunden. Die Route darf um den eingestellten Prozentsatz länger dauern (Standard 3 %), wenn dadurch Manöver wegfallen. Auf der Karte ist eine Wende ein Kegel, eine Halse ein Punkt.
+- **Wellen und Strömung** kommen für alle Routen von Météo-France, über Open-Meteo.
 - **Wellen:** Windsee und Dünung bremsen je nach Höhe, Periode, Richtung und Wasserlinienlänge. Das ist eine Näherung.
 - **Engstellen:** Wo das Gitter zu grob ist, legt die App erst einen feinen Weg durchs Fahrwasser. Kreuzen zählt dort pauschal.
 - **Strömung:** schiebt, bremst oder versetzt das Boot. Der Vorhaltewinkel ist eingerechnet. Gezeitenstrom ist enthalten, im 8-km-Raster aber geglättet.
@@ -105,6 +108,20 @@ Für die normale Nutzung ist das nicht nötig: Jeder Browser lädt das Wetter se
 Es gibt keinen Build-Schritt. `index.html` ist die Oberfläche, `routing.js` der Rechenkern, `land/` enthält die Küstendaten.
 
 Tests liegen in `test/` und brauchen Node und Python. Einmal dort `npm install` und `npx playwright install chromium`, danach zum Beispiel `node test/test.js`. Die Stufen stehen am Anfang der Datei. Die App lädt den Ordner nicht.
+
+## Feedback
+
+SimpleWindRouting ist ein privates Projekt. Über Verbesserungswünsche, Anregungen und Fehlerbeschreibungen freue ich mich sehr. Die E-Mail-Adresse steht auf der [Kontaktseite](https://joerguhde.github.io/SimpleWindRouting/kontakt.html). Bei Fehlern helfen Strecke, Abfahrt, Gerät und ein Bildschirmfoto.
+
+## ❤️ Gefällt dir die App?
+
+Dann spendier mir gerne einen Kaffee! ☕ Ich freue mich über jede Tasse, sie hält mich beim Programmieren wach. Die App ist kostenlos, der Kaffee ist freiwillig.
+
+**[Kaffee spendieren mit PayPal](https://www.paypal.me/JoergUhde73)**, oder scannen:
+
+<img src="paypal.png" width="160" alt="QR-Code für PayPal">
+
+Danke dir, und immer eine Handbreit Wasser unterm Kiel! ⛵💙
 
 ## Lizenz und Quellen
 
