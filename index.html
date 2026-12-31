@@ -112,12 +112,13 @@ dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog:
 #results svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #results [aria-pressed=true] .off{display:none}
 #results .hid>:not(button){opacity:.4}#results .hid .pick{opacity:.6}
-#results details{grid-column:1/3;font-size:14px;color:var(--soft)}
+#results details{grid-column:1/3;grid-row:4;font-size:14px;color:var(--soft)}
 #results summary{min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--ink)}
 #results summary::after{content:'▾';margin-left:6px}#results details[open] summary::after{content:'▴'}
 #results summary::-webkit-details-marker{display:none}
 #results dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 6px}
 #results dd{margin:0;color:var(--ink)}
+#results .out{grid-row:4;align-self:start}#results summary{min-height:44px}
 #results small{grid-column:1/3;color:var(--soft);font-size:14px}
 .note a{color:inherit}
 /* Orange: muss noch ausgefüllt oder gedrückt werden. Der Startknopf wartet, solange Ergebnisse oder das Windangebot da sind */
@@ -233,6 +234,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>Windrouting:</b> Wähle die Abfahrt und starte. Hier stellst du auch „Weniger Manöver“ und die Reffs ein. Fehlt aktueller Wind, erscheint „Wind laden“. Solange sich der Kreis dreht, rechnet die App noch. Lange Strecken können einige Minuten dauern.</li>
     <li><b>Ergebnis lesen:</b> Jedes Wettermodell bekommt eine eigene Route in seiner Farbe. Welche Modelle es gibt, hängt vom Gebiet ab. Die Routen sind zu Kurven gerundet, wo es keine Zeit kostet und das Land weit genug weg ist. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Tippst du auf den farbigen Namen eines Modells, zeigt die Karte seinen Wind. Mit dem Auge blendest du Routen aus, mit dem Zeitregler siehst du Boot, Wind, Wellen und Strömung zu jeder Stunde. Der Bug des Boots zeigt in Fahrtrichtung. Ein Kegel auf der Route ist eine Wende, seine Spitze liegt auf dem Wendepunkt. Ein Punkt ist eine Halse. Dünn gepunktet heißt Motor.</li>
     <li><b>Reffen:</b> Ein weißer Querstrich auf der Route heißt 1. Reff, zwei dicht hintereinander heißen 2. Reff. Ab welchem Wind, stellst du beim Windrouting ein. In der Liste steht, wie lange du mit welchem Reff segelst.</li>
+    <li><b>Exportieren:</b> Das Rechteck mit dem Pfeil gibt die Route dieses Modells als GPX weiter, zum Beispiel an Orca oder Navionics. Fehlt deine App im Teilen-Menü, sichere die Datei in „Dateien“ und teile sie von dort. Die Datei enthält nur den Weg, ohne Zeiten, Reffs und Manöver. Unnötige Punkte fallen weg, der Weg ändert sich dabei höchstens um 0,02 sm. Prüfe die Route vor der Fahrt auf der Seekarte.</li>
   </ol>
   <p><b>Mehr Platz:</b> Boot und Track klappst du mit „Fertig“ oder einem Tipp auf die Kopfzeile zu und wieder auf. Der Doppelpfeil am Rand blendet die ganze Leiste aus, das Menü-Symbol auf der Karte holt sie zurück. Ein oranger Punkt daran heißt: Es gibt noch kein Ergebnis.</p>
   <h2>Windpfeile lesen</h2>
@@ -299,7 +301,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=13"></script>
+<script src="routing.js?v=14"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -794,6 +796,23 @@ const startTime = dep => {
   if (!ok.some(e => e.m.id === barbModel)) barbModel = (ok.find(e => e.res) || ok[0]).m.id;
   showTime();
 };
+/* Route als GPX weitergeben: Teilen-Menü des Geräts, sonst Download */
+const share = async (plan, res, m, gust) => {
+  const at = new Date(res.start * 1000), pts = Routing.sparse(plan, res.pts), safe = x => x.replace(/[<>&]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const name = current().name + ' ' + m.name + (gust ? ' Böen' : '') + ' ' + two(at.getDate()) + '.' + two(at.getMonth() + 1) + '. ' + two(at.getHours()) + two(at.getMinutes());
+  const text = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SimpleWindRouting" xmlns="http://www.topografix.com/GPX/1/1">\n<rte><name>' + safe(name) + '</name>\n' +
+    pts.map(p => '<rtept lat="' + p.lat.toFixed(5) + '" lon="' + p.lon.toFixed(5) + '"/>\n').join('') + '</rte>\n</gpx>\n';
+  const file = new File([text], name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-') + '.gpx', {type: 'application/gpx+xml'});
+  if (navigator.canShare?.({files: [file]})) try { return await navigator.share({files: [file]}); } catch (err) { if (err.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+const outButton = (m, act) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'out';
+  b.setAttribute('aria-label', 'Export: Route ' + m.name + ' als GPX');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H5.5V21H18.5V9H16M12 15V3M8 6.5 12 2.5 16 6.5"/></svg>';
+  b.onclick = act; return b;
+};
 const hiddenModels = new Set();                            // ausgeblendete Modelle, gilt auch nach neuem Rechnen
 const eyeButton = (m, li, lines) => {
   const b = document.createElement('button'); b.type = 'button';
@@ -877,7 +896,7 @@ const sailAll = async (plan, dep, me) => {
         eye = eyeButton(m, li, L.featureGroup([...lines, ...res.marks.map(q => sign(q.tack ? 'tack' : 'gybe', q, q.dir, m.color)), boat]));
       }
     } else x.textContent = none ? 'Dieses Modell liefert hier keine Böen.' : early ? 'Die Abfahrt liegt vor dem Beginn der Vorhersage.' : 'Kein Ergebnis: Die Vorhersage reicht nur bis ' + when(end) + '.';
-    li.append(n, d, x, eye, modelInfo(m, w)); $('results').append(li); found.push({m, w, res, boat, pick: n});
+    li.append(n, d, x, eye, modelInfo(m, w), res ? outButton(m, () => share(plan, res, m, gust)) : ''); $('results').append(li); found.push({m, w, res, boat, pick: n});
   }
   shown = found; shownGust = gust; startTime(dep);
   const notes = [(gust ? 'Gerechnet mit Böen. ' : '') + 'Wind von ' + when(wind.fetched) + '.'];

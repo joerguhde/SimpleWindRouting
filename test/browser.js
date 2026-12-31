@@ -55,6 +55,11 @@ module.exports = async (level, shots) => {
     check(/Ankunft/.test(await text('#results')), 'Ergebnis ohne Ankunft');
     check(await $('.leaflet-signs-pane .boat').count() === 1, 'Kein Boot auf der Karte');
     check(await $('#timebar').isVisible(), 'Kein Zeitregler');
+    /* Export: Datei, und wo es geht das Teilen-Menü */
+    const [load] = await Promise.all([page.waitForEvent('download'), page.click('#results .out')]), xml = fs.readFileSync(await load.path(), 'utf8');
+    check(/^Test ICON-EU \d\d\.\d\d\. \d{4}\.gpx$/.test(load.suggestedFilename()), 'Export heißt ' + load.suggestedFilename());
+    check(/<rte><name>Test ICON-EU/.test(xml) && (xml.match(/<rtept /g) || []).length > 1 && await page.evaluate(x => !new DOMParser().parseFromString(x, 'application/xml').querySelector('parsererror'), xml), 'Export ist keine lesbare Route');
+    check(await page.evaluate(async () => { let got; navigator.canShare = () => true; navigator.share = async d => { got = d.files[0]; }; document.querySelector('#results .out').click(); await new Promise(r => setTimeout(r, 50)); delete navigator.canShare; delete navigator.share; return got?.name.endsWith('.gpx'); }), 'Teilen-Menü öffnet nicht');
     await page.click('#guideOpen'); check(await $('#guide').isVisible(), 'Hilfe öffnet nicht'); await page.click('#guideClose');
     await shot('ipad');
     const wide = () => page.evaluate(() => document.querySelector('#map').clientWidth), narrow = await wide();
@@ -84,6 +89,10 @@ module.exports = async (level, shots) => {
       const pos = () => $('#list .pos').nth(1).innerText(), was = await pos(), b = await $('.leaflet-marker-pane .num').first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
       await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.move(x + 60, y + 20, {steps: 4}); await page.mouse.up();
       check(await pos() !== was, 'Verschieben geht nicht'); await page.click('#undo'); check(await pos() === was, 'Rückgängig nach Verschieben geht nicht');
+      /* Der Export lässt sich wieder importieren */
+      await page.setInputFiles('#file', {name: 'export.gpx', mimeType: '', buffer: Buffer.from(xml)}); await page.waitForTimeout(300);
+      check(await points() === xml.match(/<rtept /g).length && /ICON-EU/.test(await text('#trackShort').catch(() => '') || await $('#name').innerText()), 'Export lässt sich nicht wieder importieren');
+      await gpx([[43.49, 16.43], [43.3, 16.25], [43.08, 16.21]]); await page.waitForTimeout(300);
       /* Neu laden behält die Route, Zurücksetzen löscht alles */
       await page.reload(); check(await points() === 3, 'Route nach Neuladen weg'); check(!await seen('#bLwl') && !await seen('#list') && await seen('#go'), 'Gespeichertes startet nicht zugeklappt');
       const reset = async () => { await page.click('#reset'); await page.waitForTimeout(400); };

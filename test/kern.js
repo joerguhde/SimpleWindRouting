@@ -37,6 +37,13 @@ module.exports = async (full, renew) => {
     now[key] = {h: +((r.end - r.start) / 3600).toFixed(3), sm: +r.nm.toFixed(2), man: r.turns, motor: +(r.motor / 3600).toFixed(2)};
     if (r.marks.length !== r.turns) bad.push(key + ': ' + r.marks.length + ' Zeichen für ' + r.turns + ' Manöver');
     if (r.fastest && r.end - r.start > (r.fastest.end - r.start) * (1 + opt.more / 100) + 1) bad.push(key + ': länger als erlaubt');
+    // Export: weniger Punkte, gleicher Anfang und Schluss, höchstens .02 sm daneben
+    const few = R.sparse(plan, r.pts);
+    const off = Math.max(...r.pts.map(p => Math.min(...few.slice(1).map((b, i) => {
+      const a = few[i], x = b.lon - a.lon, y = R.my(b.lat) - R.my(a.lat), u = p.lon - a.lon, v = R.my(p.lat) - R.my(a.lat), f = Math.max(0, Math.min(1, (u * x + v * y) / (x * x + y * y)));
+      return Math.hypot(u - f * x, v - f * y) * 60 * Math.cos(p.lat * RAD);
+    }))));
+    if (few.length >= r.pts.length || few[0] !== r.pts[0] || few.at(-1) !== r.pts.at(-1) || off > .0201) bad.push(key + ': Export mit ' + few.length + ' von ' + r.pts.length + ' Punkten, ' + off.toFixed(3) + ' sm daneben');
     // Der Wind auf der Route ist derselbe, den die Windfahnen zeigen
     for (let i = 1; i < r.track.length; i++) {
       const a = r.track[i - 1], b = r.track[i], w = R.windAt(wind, (a.lat + b.lat) / 2, (a.lon + b.lon) / 2, (a.t + b.t) / 2, !!opt.gust);

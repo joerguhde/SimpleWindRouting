@@ -651,6 +651,18 @@ const Routing = (() => {
     return {pts, turns, first, start: t0, end: t, wind: log.wind, gust: log.gust, motor: log.motor, wave: log.wave, lost: log.lost, track: track.map(q => ({lat: latOf(q.y), lon: q.x, t: q.t, motor: q.motor, kn: q.kn})), marks: marks.map(q => ({lat: latOf(q.y), lon: q.x, tack: q.tack, dir: q.dir})), nm: pts.slice(1).reduce((s, p, i) => s + nm(pts[i], p), 0)};
   };
 
+  /* Weniger Punkte für den Export: höchstens .02 sm neben der gerechneten Route und nicht näher am Land als sie */
+  const sparse = (plan, pts) => {
+    const ends = plan.legs.flatMap(l => l.ends), q = pts.map(p => ({x: p.lon, y: my(p.lat)}));
+    const cut = (i, k) => {
+      if (k - i < 2) return [pts[i]];
+      const a = q[i], b = q[k]; let far = -1, at = i + 1;
+      for (let j = i + 1; j < k; j++) { const d = ptSeg(q[j].x, q[j].y, a.x, a.y, b.x, b.y) * nmPer(q[j].y); if (d > far) { far = d; at = j; } }
+      return far <= .02 && free(a.x, a.y, b.x, b.y, plan.margin, ends) ? [pts[i]] : [...cut(i, at), ...cut(at, k)];
+    };
+    return [...cut(0, pts.length - 1), pts[pts.length - 1]];
+  };
+
   /* ---------- Wind von Open-Meteo ----------
      area: [W, S, O, N] oder Funktion (lon, lat). Ohne area gilt das Modell überall. file: eigene Datei statt Open-Meteo */
   // DMI und MET Norway rechnen auf einem Lambert-Gitter: Mitte lon0/lat0, Ecke unten links, Ausdehnung in km
@@ -778,6 +790,6 @@ const Routing = (() => {
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
     return {version: 3, box, fetched: Date.now(), models, marine: await marine, missing: own.filter(m => !models[m.id]).map(m => m.name)};
   };
-  return {MODELS, modelsFor, plan, sail, reefs, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
+  return {MODELS, modelsFor, plan, sail, reefs, sparse, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();
 if (typeof module !== 'undefined') module.exports = Routing;

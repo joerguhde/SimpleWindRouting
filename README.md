@@ -1,6 +1,6 @@
 # SimpleWindRouting
 
-Simple wind routing web app in addition to a navigation app like Orca or Navigon (Developed by Claude)
+Simple wind routing web app in addition to a navigation app like Orca or Navionics (Developed by Claude)
 
 **App öffnen: https://joerguhde.github.io/SimpleWindRouting/**
 
@@ -17,6 +17,7 @@ Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Di
 1. **Boot:** Polar laden, Wasserlinienlänge eintragen, die übrigen Werte bei Bedarf anpassen. Quellen für Polaren stehen in der App hinter dem „i“.
 2. **Track:** GPX importieren, zum Beispiel aus Orca. Überflüssige Wegpunkte löschst du in der Liste. Zum Verschieben hältst du einen Punkt auf der Karte etwa eine halbe Sekunde und ziehst ihn.
 3. **Windrouting:** Abfahrt wählen, Routing starten, Wind laden.
+4. **Export:** Das Rechteck mit dem Pfeil gibt die Route eines Modells als GPX weiter, zum Beispiel an Orca oder Navionics.
 
 Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Home-Bildschirm: in Safari „Teilen“, dann „Zum Home-Bildschirm“.
 
