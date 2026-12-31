@@ -1,8 +1,21 @@
-<!DOCTYPE html><meta charset="utf-8"><title>Zugriff</title><pre id="o">läuft</pre><script>
+<!DOCTYPE html><meta charset="utf-8"><title>Zugriff</title><pre id="o">läuft</pre><script src="zugriff-routing.js"></script><script>
 (async () => {
-  const b = 'https://poseidonlas.ath.hcmr.gr/thredds/dodsC/las/forecast/forecastmeteomedmodel', out = [];
-  for (const [n, u, o] of [['offen lesen', b + '.dds', {}], ['Werte lesen', b + '.ascii?time', {}], ['nur erreichbar', b + '.dds', {mode: 'no-cors'}]])
-    try { const r = await fetch(u, o); out.push(n + ': ' + r.type + ' ' + r.status + ' ' + (await r.text()).slice(0, 80)); } catch (e) { out.push(n + ': FEHLER ' + e.message); }
-  document.getElementById('o').textContent = 'FERTIG\n' + out.join('\n');
+  const say = [], P = [[36.4,-3.2],[37.6,0.8],[38.6,3.5],[40,4.8],[42,5],[40.2,6.5],[33,30],[33,33],[34.5,28],[35,31],[34,34],[43,34],[43,36],[37.2,25.2],[35.8,25.2],[38.5,24.9]], m = Routing.MODELS.find(x => x.turned);
+  try {
+    let t = performance.now(); const big = await Routing.loadTurned([22, 35, 28, 40], m); say.push('Ägäis 6x5 Grad: ' + (performance.now() - t | 0) + ' ms, Raster ' + big.step.toFixed(3) + ', ' + big.nx + 'x' + big.ny + ', ab ' + new Date(big.t0 * 1000).toISOString() + ', ' + big.nt + ' h');
+    const sum = {W: [0, 0, 0], O: [0, 0, 0]};
+    for (const [lat, lon] of P) {
+      const w = await Routing.loadTurned([lon - .1, lat - .1, lon + .1, lat + .1], m), r = await (await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' + lat + '&lon=' + lon)).json();
+      let sx = 0, sy = 0, a = 0, b = 0, c = 0; const turn = Math.atan2(Math.sin((lon - 14) * Math.PI / 180) * Math.sin(40 * Math.PI / 180), 1);
+      for (const e of r.properties.timeseries.slice(0, 40)) {
+        const q = Routing.windAt(w, lat, lon, Date.parse(e.time) / 1000), d = e.data.instant.details; if (!q || d.wind_speed < 4 || q.kn < 7) continue;
+        const f = (q.dir - d.wind_from_direction) * Math.PI / 180, g = d.wind_speed; sx += Math.cos(f) * g; sy += Math.sin(f) * g; a += q.kn; b += g * 1.94384; c++;
+      }
+      say.push([lat, lon].join(' ') + ': Richtung minus MET ' + (Math.atan2(sy, sx) * 180 / Math.PI).toFixed(1) + ' Grad, Wind ' + (a / c).toFixed(1) + ' zu ' + (b / c).toFixed(1) + ' kn, ' + c + ' Werte');
+      if (c) { const z = sum[lon < 14 ? 'W' : 'O']; z[0] += sx; z[1] += sy; z[2] += c; }
+    }
+    for (const k in sum) say.push(k + ' gesamt: ' + (Math.atan2(sum[k][1], sum[k][0]) * 180 / Math.PI).toFixed(1) + ' Grad aus ' + sum[k][2]);
+  } catch (e) { say.push('FEHLER ' + e.stack); }
+  document.getElementById('o').textContent = 'FERTIG\n' + say.join('\n');
 })();
 </script>
