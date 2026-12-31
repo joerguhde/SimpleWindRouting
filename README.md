@@ -90,7 +90,7 @@ In einer eigenen Kopie muss die Adresse der Datei in `routing.js` (Eintrag `aeme
 Jeder Browser lädt den Ausschnitt um die Route selbst vom [Datenserver](https://poseidonlas.ath.hcmr.gr/thredds/las/forecast/forecast.html) des HCMR, dieses Repository enthält keine Kopie. Die Daten sind laut [Nutzungsbedingungen](https://poseidon.hcmr.gr/terms-use-disclaimer) nur für den persönlichen Gebrauch.
 
 - Die Funktion `loadTurned` in `routing.js` holt den Wind über OPeNDAP und rechnet ihn vom gedrehten Gitter (Mitte 40° N, 14° O) auf ein normales um. Zwischen den Werten alle drei Stunden wird gleichmäßig interpoliert.
-- Der Wind ist auf das gedrehte Gitter bezogen, obwohl die Datei „Ost-West“ und „Nord-Süd“ nennt. Die App dreht ihn zurück. Im Vergleich mit MET Norway an 15 Seepunkten am 31.12.2026 sank die mittlere Abweichung dadurch von 11° auf 1° im Osten und von 5° auf 2° im Westen.
+- Der Wind ist auf das gedrehte Gitter bezogen, obwohl die Beschreibung in der Datei „east-west“ und „north-south“ nennt. Darauf deuten auch die CF-Namen `x_wind` und `y_wind` hin (Komponenten entlang der Gitterachsen). Die App dreht ihn auf Nord zurück. Geprüft ist das an 12 Tagen von März bis Dezember 2026 gegen NOAA GFS: Die Abweichung der Richtung folgt dem Gitterwinkel mit Steigung 0,88 ± 0,08 (0 = kein Zusammenhang, 1 = genau die Drehung). Gegen MET Norway ergibt die laufende Vorhersage dasselbe Bild. Eine Bestätigung des HCMR gibt es nicht.
 - Antwortet der Server nicht oder endet die Vorhersage in weniger als sechs Stunden, lässt die App das Modell weg.
 
 ## Verkehrstrennung und Sperrzonen (Beta)
