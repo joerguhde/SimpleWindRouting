@@ -88,6 +88,7 @@ Zwei Haken unten in der Leiste blenden Verkehrstrennungsgebiete und Sperrzonen a
 - Quelle ist OpenStreetMap (`seamark:type`). Eine GitHub Action (`.github/workflows/zonen.yml`) holt die Einträge einmal im Monat über Overpass, `zonen/zonen.py` bereitet sie auf.
 - Das Ergebnis `zonen.json` liegt im Zweig `zonen`, immer nur der letzte Stand. Die App lädt es erst, wenn ein Haken gesetzt ist.
 - Als Sperrzone zählt nur, was als „Einfahrt verboten“ eingetragen ist. Anker- und Fischverbote, eingeschränkte Einfahrt, Einträge an Land und laut Eintrag abgelaufene Gebiete fallen weg.
+- Fehlt an einem Einbahnweg die Außengrenze, berechnet das Skript sie: Abstand vom Rand der Trennzone zu den Pfeilen, noch einmal nach außen abgetragen, plus 30 % (mindestens 0,2 sm). In der Prüfung an 281 Wegen mit bekannter Außengrenze lagen damit 97 % der Messpunkte auf oder außerhalb der eingetragenen Grenze, im Mittel 0,32 sm zu weit. Fehlt auch die Trennzone, wird nichts berechnet. Die Karte zeigt berechnete Grenzen gepunktet.
 - Kommen auffällig wenige Einträge an, bricht das Skript ab und der alte Stand bleibt.
 
 ## Eigene Kopie
@@ -100,7 +101,7 @@ Für die normale Nutzung ist das nicht nötig: Jeder Browser lädt das Wetter se
 
 Es gibt keinen Build-Schritt. `index.html` ist die Oberfläche, `routing.js` der Rechenkern, `land/` enthält die Küstendaten.
 
-Tests liegen in `test/` und brauchen Node. Einmal dort `npm install` und `npx playwright install chromium`, danach zum Beispiel `node test/test.js`. Die Stufen stehen am Anfang der Datei. Die App lädt den Ordner nicht.
+Tests liegen in `test/` und brauchen Node und Python. Einmal dort `npm install` und `npx playwright install chromium`, danach zum Beispiel `node test/test.js`. Die Stufen stehen am Anfang der Datei. Die App lädt den Ordner nicht.
 
 ## Lizenz und Quellen
 

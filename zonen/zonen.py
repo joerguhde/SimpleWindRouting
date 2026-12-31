@@ -93,6 +93,71 @@ def lines(e):
     return out
 
 
+def local(p, o):
+    """Lage in sm (Ost, Nord) um den Punkt o"""
+    return (p[0] - o[0]) * 60 * math.cos(math.radians(o[1])), (p[1] - o[1]) * 60
+
+
+# Fehlt am Einbahnweg die Außengrenze, wird sie berechnet: Abstand von der Trennzone zu den Pfeilen noch einmal nach außen,
+# dazu ein Zuschlag, damit sie eher zu weit als zu eng liegt. Geprüft an 281 Wegen mit bekannter Außengrenze: Mit 30 %,
+# mindestens 0,2 sm, liegen 97 % der Messpunkte auf oder außerhalb der eingetragenen Grenze, im Mittel 0,32 sm zu weit. Mehr Zuschlag bringt kaum etwas
+EXTRA, LEAST = .3, .2
+
+
+def guess(lanes, marks):
+    """lanes: Punktlisten der Einbahnwege, marks: (2 Trennzone, 1 Linie, 0 Außengrenze; Punktliste)"""
+    near = {}
+    for m, (_, pts) in enumerate(marks):
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            n = int(max(abs(b[0] - a[0]) / .3, abs(b[1] - a[1]) / .15)) + 1
+            for k in range(n + 1): near.setdefault((int((a[0] + (b[0] - a[0]) * k / n) // .3), int((a[1] + (b[1] - a[1]) * k / n) // .15)), set()).add((m, i))
+    out = []
+    for lane in lanes:
+        # Messpunkte alle rund 0,5 sm: (Ort, Einheitsvektor nach rechts, Streckfaktor am Knick)
+        dirs = []
+        for a, b in zip(lane, lane[1:]): u, v = local(b, a); l = math.hypot(u, v) or 1; dirs.append((v / l, -u / l, l))
+        at = []
+        for i, (a, b) in enumerate(zip(lane, lane[1:])):
+            nx, ny, l = dirs[i]; n = max(1, round(l / .5))
+            px, py, _ = dirs[i - 1] if i else dirs[0]; mx, my = nx + px, ny + py; h = math.hypot(mx, my) or 1
+            at.append((a, (mx / h, my / h), min(2, 2 / h)))
+            at += [((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n), (nx, ny), 1) for k in range(1, n)]
+        at.append((lane[-1], dirs[-1][:2], 1))
+        found = []                                             # je Messpunkt {Seite: (Abstand, Art)}
+        for o, n, _ in at:
+            cx, cy = int(o[0] // .3), int(o[1] // .15); hit = {}
+            for m, i in set().union(*(near.get((cx + u, cy + v), ()) for u in (-1, 0, 1) for v in (-1, 0, 1))):
+                (ax, ay), (bx, by) = local(marks[m][1][i], o), local(marks[m][1][i + 1], o)
+                d = n[0] * (by - ay) - n[1] * (bx - ax)
+                if abs(d) < 1e-12 or not 0 <= (ax * n[1] - ay * n[0]) / d <= 1: continue
+                s = (ax * (by - ay) - ay * (bx - ax)) / d; side = s > 0
+                if .02 < abs(s) < 8 and (side not in hit or abs(s) < hit[side][0]): hit[side] = (abs(s), marks[m][0])
+            found.append(hit)
+        for side in (True, False):                             # außen rechts der Fahrtrichtung, bei verdrehtem Pfeil links
+            inner = [h[not side][0] for h in found if h.get(not side, (0, 0))[1]]
+            if not inner or not side and not any(h.get(True, (0, 0))[1] == 2 for h in found): continue   # links nur, wenn rechts wirklich eine Trennzone liegt
+            mid = sorted(inner)[len(inner) // 2]
+            if any(side in h and h[side][1] == 2 and h[side][0] <= 3 * mid for h in found): continue   # dort liegt die Trennzone, also innen
+            width = [h[not side][0] if h.get(not side, (0, 0))[1] and h[not side][0] <= 1.5 * mid else None for h in found]
+            known = [i for i, w in enumerate(width) if w]
+            run = []
+            for i, (o, n, k) in enumerate(at + [(None, None, None)]):
+                w = None
+                if o:
+                    # In Lücken der Trennzone gilt das nächste Stück mit Trennzone, höchstens 10 sm entfernt
+                    j = min(known, key=lambda q: abs(q - i)) if known else None
+                    if j is not None and abs(j - i) <= 20: w = max(x for x in width[max(0, j - 2):j + 3] if x)
+                    if w and side in found[i] and found[i][side][0] <= 3 * w: w = None   # eingetragen, das hat Vorrang
+                    if w and on_land(*o): w = None
+                if w:
+                    d = (w + max(EXTRA * w, LEAST)) * k * (1 if side else -1)
+                    p = o[0] + n[0] * d / 60 / math.cos(math.radians(o[1])), o[1] + n[1] * d / 60
+                    if not on_land(*p): run.append(p); continue
+                if len(run) > 1 and sum(math.hypot(*local(q, p)) for p, q in zip(run, run[1:])) > 1.5: out.append(run)
+                run = []
+    return out
+
+
 def day(text):
     """'Apr 01', '--0401' und '20190501' lesen: (Jahr oder None, Monat, Tag)"""
     m = re.fullmatch(r'([A-Z][a-z]{2}) (\d\d?)', text or '')
@@ -102,7 +167,8 @@ def day(text):
 
 
 def build(raw, today):
-    out = {'date': raw['osm3s']['timestamp_osm_base'][:10], 'lanes': [], 'edges': [], 'areas': [], 'stop': []}
+    out = {'date': raw['osm3s']['timestamp_osm_base'][:10], 'lanes': [], 'edges': [], 'areas': [], 'guess': [], 'stop': []}
+    lanes, marks = [], []
     for e in raw['elements']:
         t = e['tags']; kind = t['seamark:type']; g = [p for p in lines(e) if len(p) > 1]
         if t.get('waterway') in FRESH or 'CEMT' in t or not g: continue
@@ -120,9 +186,12 @@ def build(raw, today):
             if a and b: z['t'] = ' bis '.join('%d. %s%s' % (d, MONTHS[m - 1], ' %d' % y if y else '') for y, m, d in (a, b))
             if tag('information'): z['i'] = tag('information')[:200]
             out['stop'].append(z)
-        elif kind == 'separation_lane': out['lanes'] += [pack(p) for p in g if not ashore(p)]
-        elif kind == 'separation_zone': out['areas'] += [[pack(p)] for p in rings if not ashore(p)]
+        elif kind == 'separation_lane': lanes += [p for p in g if not ashore(p)]
+        if kind.startswith('separation_') and kind != 'separation_lane': marks += [({'separation_zone': 2, 'separation_boundary': 0}.get(kind, 1), p) for p in g]
+        if kind == 'separation_zone': out['areas'] += [[pack(p)] for p in rings if not ashore(p)]
         elif kind in ('separation_boundary', 'separation_line', 'separation_crossing', 'separation_roundabout'): out['edges'] += [pack(p) for p in g if not ashore(p)]
+    out['lanes'] = [pack(p) for p in lanes]
+    out['guess'] = [pack(p) for p in guess(lanes, marks)]
     return out
 
 

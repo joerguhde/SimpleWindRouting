@@ -447,7 +447,7 @@ if (window.L) {
 } else say('Die Kartenbibliothek konnte nicht geladen werden. Bitte mit Internetverbindung neu öffnen.', true);
 
 /* ---------- Verkehrstrennung und Sperrzonen (Beta) ----------
-   Nur Anzeige. Datei aus dem Zweig "zonen": lanes, edges Linien; areas, stop Flächen; Punkte delta-kodiert in 1e-5 Grad */
+   Nur Anzeige. Datei aus dem Zweig "zonen": lanes, edges, guess (berechnete Außengrenzen) Linien; areas, stop Flächen; Punkte delta-kodiert in 1e-5 Grad */
 const ZONES = 'windrouting.zones', VIOLET = '#9a5fc7', RED = '#c21807';
 let zones = null, tssLayer = null, stopLayer = null, arrows = null;
 const unpack = a => { const out = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; out.push([y / 1e5, x / 1e5]); } return out; };
@@ -486,7 +486,7 @@ const showZones = async () => {
       tssStyle = {...base, color: VIOLET, fillColor: VIOLET, interactive: false};
       const lines = d.lanes.map(a => { const pts = unpack(a); return {pts, box: L.latLngBounds(pts)}; });
       arrows = L.layerGroup();
-      tssLayer = L.layerGroup([...d.areas.map(a => L.polygon(a.map(unpack), {...tssStyle, weight: 1, fillOpacity: .25})), ...d.edges.map(a => L.polyline(unpack(a), {...tssStyle, weight: 2, dashArray: '8 6'})), ...lines.map(l => L.polyline(l.pts, {...tssStyle, weight: 1, opacity: .5})), arrows]);
+      tssLayer = L.layerGroup([...d.areas.map(a => L.polygon(a.map(unpack), {...tssStyle, weight: 1, fillOpacity: .25})), ...d.edges.map(a => L.polyline(unpack(a), {...tssStyle, weight: 2, dashArray: '8 6'})), ...(d.guess || []).map(a => L.polyline(unpack(a), {...tssStyle, weight: 3, dashArray: '0 7', lineCap: 'round'})), ...lines.map(l => L.polyline(l.pts, {...tssStyle, weight: 1, opacity: .5})), arrows]);
       stopLayer = L.layerGroup(d.stop.map(z => L.polygon(z.p.map(unpack), {...base, color: RED, fillColor: RED, weight: 1.5, fillOpacity: .15, dashArray: z.t ? '6 5' : null}).bindPopup(() => zoneNote(z), {maxWidth: 260})));
       zones = {date: d.date, lines};
       map.on('moveend', drawArrows);
@@ -1026,7 +1026,8 @@ const HELP = {
   marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.'],
   zones: ['Verkehrstrennung und Sperrzonen (Beta)',
     '<b>Nur Anzeige:</b> Beide Haken blenden Gebiete auf der Karte ein. Das Routing beachtet sie noch nicht, eine Route kann also mitten hindurchführen. Prüfe das selbst und setze bei Bedarf Wegpunkte.',
-    '<b>Violett, Verkehrstrennung:</b> Einbahnwege der Schifffahrt. Pfeile zeigen die Fahrtrichtung, sie erscheinen erst beim Hineinzoomen. Gestrichelt sind die Grenzen, gefüllt ist die Trennzone. Queren sollst du möglichst mit dem Bug im rechten Winkel zur Fahrtrichtung.',
+    '<b>Violett, Verkehrstrennung:</b> Einbahnwege der Schifffahrt. Pfeile zeigen die Fahrtrichtung, sie erscheinen erst beim Hineinzoomen. Gestrichelt sind die eingetragenen Grenzen, gefüllt ist die Trennzone. Queren sollst du möglichst mit dem Bug im rechten Winkel zur Fahrtrichtung.',
+    '<b>Gepunktet, berechnete Außengrenze:</b> Fehlt die Außengrenze in den Daten, schätzt die App sie aus dem Abstand zwischen Trennzone und Pfeilen. Ein Zuschlag von 30 %, mindestens 0,2 sm, sorgt dafür, dass sie fast immer weiter außen liegt als die echte. Garantiert ist das nicht.',
     '<b>Rot, Sperrzonen:</b> Gebiete, in denen das Befahren verboten ist, zum Beispiel Vogelschutz, Windparks oder Militär. Gestrichelte gelten nur einen Teil des Jahres. Tippe auf ein Gebiet, dann siehst du Name, Grund und Zeitraum, soweit eingetragen. Reine Anker- und Fischverbote, Gebiete mit eingeschränkter Einfahrt und die meisten Schießgebiete fehlen.',
     '<b>Möglicherweise unzuverlässig:</b> Die Daten sind nicht amtlich. Gebiete können fehlen, falsch liegen oder längst aufgehoben sein, auch Pfeile können falsch sein. Kurzfristige Sperrungen stehen nicht darin. Es gelten nur amtliche Seekarten und die Nautischen Warnnachrichten.',
     '<b>Herkunft:</b> Freiwillige tragen die Gebiete bei <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ein. Die App holt sie einmal im Monat und bereitet sie auf.{stand} Fehler kann jeder dort verbessern.']
