@@ -841,13 +841,14 @@ const Routing = (() => {
     return {lon0: k.lon0 + i0 * k.step, lat0: k.lat0 + j0 * k.step, step: k.step, nx, ny, t0: k.t0, nt: k.nt, u, v, g, ready: k.ready, every: 6 * 3600};
   };
   /* POSEIDON direkt vom Server des HCMR (OPeNDAP), nur der Ausschnitt. Gedrehtes Gitter um 40 N, 14 O: Zeile i alle 0,05 Grad,
-     Spalte j alle 0,1 Grad, ungerade Zeilen um 0,05 Grad versetzt. Schräg betrachtet (p, q) ist das ein Quadratgitter */
+     Spalte j alle 0,1 Grad, ungerade Zeilen um 0,05 Grad versetzt. Schräg betrachtet (p, q) ist das ein Quadratgitter.
+     Auch der Wind ist auf das gedrehte Gitter bezogen, anders als dort beschrieben (geprüft gegen MET Norway), und wird auf Nord zurückgedreht */
   const loadTurned = async (box, m) => {
     const {step, nx, ny, at} = gridOf(box, 10000, .05), S = Math.sin(40 * RAD), C = Math.cos(40 * RAD), n = at.length;
     const spot = at.map(([lon, lat]) => {
       const f = lat * RAD, l = (lon - 14) * RAD, s = Math.sin(f), c = Math.cos(f), cl = Math.cos(l);
       const y = (Math.asin(s * C - c * cl * S) / RAD + 16) / .05, x = (Math.atan2(c * Math.sin(l), c * cl * C + s * S) / RAD + 27.5) / .05;
-      return [(x + y) / 2, (y - x) / 2];
+      return [(x + y) / 2, (y - x) / 2, Math.atan2(Math.sin(l) * S, c * C + s * S * cl)];   // zuletzt: Gitter-Nord gegen Nord
     });
     let i0 = 640, i1 = 0, j0 = 550, j1 = 0;
     const near = spot.map(([p, q]) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => {
@@ -872,7 +873,7 @@ const Routing = (() => {
         let a = 0, b = 0;
         for (const c of near[e]) { const z = (c.i - i0) * W + c.j - j0; a += c.w * (X[k * A + z] * (1 - f) + X[(k + 1) * A + z] * f); b += c.w * (Y[k * A + z] * (1 - f) + Y[(k + 1) * A + z] * f); }
         if (!(Math.abs(a) < 200 && Math.abs(b) < 200)) return null;   // fehlende Werte
-        u[t * n + e] = a * 1.94384; v[t * n + e] = b * 1.94384;
+        const r = spot[e][2], s = Math.sin(r), c = Math.cos(r); u[t * n + e] = (a * c + b * s) * 1.94384; v[t * n + e] = (b * c - a * s) * 1.94384;
       }
     }
     return {lon0: box[0], lat0: box[1], step, nx, ny, t0, nt, u, v, g: null, run: t0, every: 24 * 3600};
