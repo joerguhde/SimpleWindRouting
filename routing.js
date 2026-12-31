@@ -762,7 +762,8 @@ const Routing = (() => {
     {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f', from: 'Météo-France', km: 2.5, meta: 'meteofrance_arome_france0025', area: [-12, 37.5, 16, 55.4]},
     {id: 'dmi_harmonie_arome_europe', name: 'HARMONIE', color: '#7b2fbe', from: 'Dänischer Wetterdienst DMI', km: 2, meta: 'dmi_harmonie_arome_europe', area: lambert(-8, 55.5, [-25.422, 39.671], 3810, 3210)},
     {id: 'metno_nordic', name: 'MET Nordic', color: '#6b5d00', from: 'MET Norway', km: 1, meta: 'metno_nordic_pp', area: lambert(15, 63, [1.9185, 52.3027], 1795, 2320)},
-    {id: 'aemet_canarias', name: 'AEMET', color: '#7b2fbe', from: 'Spanischer Wetterdienst AEMET (HARMONIE-AROME)', km: 2.5, area: [-19.6, 26.4, -12, 30.6], file: 'https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/daten/kanaren.json', note: 'Windstärke aus Farbstufen von gut 5 kn zurückgerechnet'}
+    {id: 'aemet_canarias', name: 'AEMET', color: '#7b2fbe', from: 'Spanischer Wetterdienst AEMET (HARMONIE-AROME)', km: 2.5, area: [-19.6, 26.4, -12, 30.6], file: 'https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/daten/kanaren.json', note: 'Windstärke aus Farbstufen von gut 5 kn zurückgerechnet'},
+    {id: 'poseidon_med', name: 'POSEIDON', color: '#7b2fbe', from: 'Griechisches Zentrum für Meeresforschung (HCMR)', km: 5.5, area: [18, 32.5, 32, 43], file: 'https://poseidonlas.ath.hcmr.gr/thredds/dodsC/las/forecast/forecastmeteomedmodel', turned: true, note: 'Werte alle 3 Stunden, keine Böen'}
   ];
   /* Modelle, die den ganzen Ausschnitt abdecken: höchstens fünf, sonst reicht das Abfragelimit nicht */
   const modelsFor = box => {
@@ -839,10 +840,48 @@ const Routing = (() => {
     }
     return {lon0: k.lon0 + i0 * k.step, lat0: k.lat0 + j0 * k.step, step: k.step, nx, ny, t0: k.t0, nt: k.nt, u, v, g, ready: k.ready, every: 6 * 3600};
   };
+  /* POSEIDON direkt vom Server des HCMR (OPeNDAP), nur der Ausschnitt. Gedrehtes Gitter um 40 N, 14 O: Zeile i alle 0,05 Grad,
+     Spalte j alle 0,1 Grad, ungerade Zeilen um 0,05 Grad versetzt. Schräg betrachtet (p, q) ist das ein Quadratgitter.
+     Auch der Wind ist auf das gedrehte Gitter bezogen, anders als dort beschrieben (geprüft gegen MET Norway), und wird auf Nord zurückgedreht */
+  const loadTurned = async (box, m) => {
+    const {step, nx, ny, at} = gridOf(box, 10000, .05), S = Math.sin(40 * RAD), C = Math.cos(40 * RAD), n = at.length;
+    const spot = at.map(([lon, lat]) => {
+      const f = lat * RAD, l = (lon - 14) * RAD, s = Math.sin(f), c = Math.cos(f), cl = Math.cos(l);
+      const y = (Math.asin(s * C - c * cl * S) / RAD + 16) / .05, x = (Math.atan2(c * Math.sin(l), c * cl * C + s * S) / RAD + 27.5) / .05;
+      return [(x + y) / 2, (y - x) / 2, Math.atan2(Math.sin(l) * S, c * C + s * S * cl)];   // zuletzt: Gitter-Nord gegen Nord
+    });
+    let i0 = 640, i1 = 0, j0 = 550, j1 = 0;
+    const near = spot.map(([p, q]) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => {
+      const u = Math.floor(p) + a, v = Math.floor(q) + b, i = u + v, j = (u - v - (i & 1)) / 2;
+      i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
+      return {i, j, w: (a ? p - Math.floor(p) : 1 - p + Math.floor(p)) * (b ? q - Math.floor(q) : 1 - q + Math.floor(q))};
+    }));
+    if (i0 < 0 || j0 < 0 || i1 > 640 || j1 > 550) return null;
+    const cut = '[0:1:36][' + i0 + ':1:' + i1 + '][' + j0 + ':1:' + j1 + ']', r = await fetch(m.file + '.dods?' + encodeURIComponent('time,x_wind10' + cut + ',y_wind10' + cut));
+    if (!r.ok) return null;
+    // Antwort: Beschreibung als Text, dann je Größe zweimal die Anzahl und die Werte als Float32
+    const raw = await r.arrayBuffer(), text = new TextDecoder('latin1').decode(new Uint8Array(raw, 0, Math.min(2000, raw.byteLength))), mark = text.indexOf('\nData:\n'), data = new DataView(raw), got = {};
+    let o = mark + 7;
+    for (const [, name] of text.slice(0, mark).matchAll(/Float32 (\w+)\[/g)) { const len = data.getUint32(o), a = new Float32Array(len); o += 8; for (let k = 0; k < len; k++, o += 4) a[k] = data.getFloat32(o); got[name] = a; }
+    const {time, x_wind10: X, y_wind10: Y} = got, W = j1 - j0 + 1, A = W * (i1 - i0 + 1), t0 = Date.UTC(2001, 0, 1) / 1000 + time[0] * 3600, nt = time[time.length - 1] - time[0] + 1;
+    if (X.length !== time.length * A || Y.length !== X.length || t0 + (nt - 1) * 3600 < Date.now() / 1000 + 6 * 3600) return null;
+    const u = new Float32Array(n * nt), v = new Float32Array(n * nt);
+    for (let t = 0, k = 0; t < nt; t++) {                    // zwischen den Zeitpunkten gleichmäßig
+      while (time[k + 1] - time[0] < t) k++;
+      const f = (t - time[k] + time[0]) / (time[k + 1] - time[k]);
+      for (let e = 0; e < n; e++) {
+        let a = 0, b = 0;
+        for (const c of near[e]) { const z = (c.i - i0) * W + c.j - j0; a += c.w * (X[k * A + z] * (1 - f) + X[(k + 1) * A + z] * f); b += c.w * (Y[k * A + z] * (1 - f) + Y[(k + 1) * A + z] * f); }
+        if (!(Math.abs(a) < 200 && Math.abs(b) < 200)) return null;   // fehlende Werte
+        const r = spot[e][2], s = Math.sin(r), c = Math.cos(r); u[t * n + e] = (a * c + b * s) * 1.94384; v[t * n + e] = (b * c - a * s) * 1.94384;
+      }
+    }
+    return {lon0: box[0], lat0: box[1], step, nx, ny, t0, nt, u, v, g: null, run: t0, every: 24 * 3600};
+  };
   const loadWind = async (box, ask) => {
     const all = modelsFor(box), list = all.filter(m => !m.file), own = all.filter(m => m.file);
     // ohne diese Dateien geht es auch: höchstens 45 Sekunden warten
-    const files = Promise.all(own.map(m => Promise.race([loadFile(box, m, ask), new Promise(ok => setTimeout(ok, 45000, null))]).catch(() => null)));
+    const files = Promise.all(own.map(m => Promise.race([m.turned ? loadTurned(box, m) : loadFile(box, m, ask), new Promise(ok => setTimeout(ok, 45000, null))]).catch(() => null)));
     const marine = loadMarine(box, ask).catch(() => null);  // ohne Wellen und Strömung geht es auch
     // mit Böen zählt jeder Punkt als 1,5 Abfragen, erlaubt sind 600 je Minute
     const {step, nx, ny, at} = gridOf(box, 380, .0625);
@@ -873,6 +912,6 @@ const Routing = (() => {
     if (!Object.keys(models).length) throw new Error('Für diesen Ausschnitt gibt es keinen vollständigen Wind.');
     return {version: 3, box, fetched: Date.now(), models, marine: await marine, missing: own.filter(m => !models[m.id]).map(m => m.name)};
   };
-  return {AREAS, MODELS, modelsFor, makeRules, plan, sail, reefs, sparse, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
+  return {loadTurned, AREAS, MODELS, modelsFor, makeRules, plan, sail, reefs, sparse, loadWind, prepareSea, windAt, waveAt, currentAt, dark, makeSpeed, makeSailor, nm, my, latOf, free, inLand, loadLand};
 })();
 if (typeof module !== 'undefined') module.exports = Routing;

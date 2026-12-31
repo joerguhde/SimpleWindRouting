@@ -41,6 +41,7 @@ Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist ora
   | HARMONIE (DMI) | 2 km | Biskaya, Kanal, Britische Inseln, Nordsee, Ostsee |
   | MET Nordic | 1 km | Norwegen, nördliche Ostsee |
   | AEMET | 2,5 km | Kanaren, zwei Tage |
+  | POSEIDON | 5,5 km | Griechenland, Ägäis, Marmarameer, gut vier Tage, ohne Böen |
 
 - **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren. Knicke werden danach zu Kurven gerundet, wo das keine Zeit kostet. Wenden und Halsen bleiben Knicke.
 - **Fahrt:** Polar mal eingestellte Leistung (Standard 90 %), in der astronomischen Nacht zusätzlich mal Nachtleistung.
@@ -83,6 +84,14 @@ Open-Meteo hat für die Kanaren kein feines Modell. Darum bereitet dieses Reposi
 - GitHub kann Zeitpläne in Repositories abschalten, in denen 60 Tage nichts passiert. Unter „Actions“ lässt sich der Plan wieder einschalten.
 
 In einer eigenen Kopie muss die Adresse der Datei in `routing.js` (Eintrag `aemet_canarias`) auf das eigene Repository zeigen. Quelle der Daten: © AEMET.
+
+## POSEIDON-Wind für Griechenland
+
+Jeder Browser lädt den Ausschnitt um die Route selbst vom [Datenserver](https://poseidonlas.ath.hcmr.gr/thredds/las/forecast/forecast.html) des HCMR, dieses Repository enthält keine Kopie. Die Daten sind laut [Nutzungsbedingungen](https://poseidon.hcmr.gr/terms-use-disclaimer) nur für den persönlichen Gebrauch.
+
+- Die Funktion `loadTurned` in `routing.js` holt den Wind über OPeNDAP und rechnet ihn vom gedrehten Gitter (Mitte 40° N, 14° O) auf ein normales um. Zwischen den Werten alle drei Stunden wird gleichmäßig interpoliert.
+- Der Wind ist auf das gedrehte Gitter bezogen, obwohl die Datei „Ost-West“ und „Nord-Süd“ nennt. Die App dreht ihn zurück. Im Vergleich mit MET Norway an 15 Seepunkten am 31.12.2026 sank die mittlere Abweichung dadurch von 11° auf 1° im Osten und von 5° auf 2° im Westen.
+- Antwortet der Server nicht oder endet die Vorhersage in weniger als sechs Stunden, lässt die App das Modell weg.
 
 ## Verkehrstrennung und Sperrzonen (Beta)
 

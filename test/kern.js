@@ -66,6 +66,23 @@ module.exports = async (full, renew) => {
   const free = await R.plan(pts, get, on), inner = await R.plan([pts[0], {lat: 43.14, lon: 16.24}], get, on, rules([zone()]));
   if (!hits(free.legs[0].path.map(q => ({lat: R.latOf(q.y), lon: q.x})))) bad.push('Zonen: Probe liegt nicht im Weg');
   if (inner.within.length !== 1 || inner.within[0].at !== 1) bad.push('Zonen: Wegpunkt in der Sperrzone nicht gemeldet');
+  /* POSEIDON: erfundener Wind, überall 12 kn aus 300 Grad, auf dem gedrehten Gitter und im Format des Servers. Zurück muss derselbe Wind kommen */
+  const real = global.fetch, S = Math.sin(40 * RAD), C = Math.cos(40 * RAD), hour = Math.floor((Date.now() - Date.UTC(2001, 0, 1)) / 864e5) * 24;
+  global.fetch = async url => {
+    const [i0, i1, j0, j1] = decodeURIComponent(url).match(/x_wind10\[0:1:36\]\[(\d+):1:(\d+)\]\[(\d+):1:(\d+)\]/).slice(1).map(Number), W = j1 - j0 + 1, H = i1 - i0 + 1, x = [], y = [];
+    for (let t = 0; t < 37; t++) for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = (-16 + .05 * i) * RAD, b = (-27.5 + .1 * j + (i % 2 ? .05 : 0)) * RAD, lat = Math.asin(Math.sin(a) * C + Math.cos(a) * Math.cos(b) * S), l = Math.atan2(Math.cos(a) * Math.sin(b), Math.cos(a) * Math.cos(b) * C - Math.sin(a) * S);
+      const to = 120 * RAD - Math.atan2(Math.sin(l) * S, Math.cos(lat) * C + Math.sin(lat) * S * Math.cos(l)); x.push(12 / 1.94384 * Math.sin(to)); y.push(12 / 1.94384 * Math.cos(to));
+    }
+    const head = Buffer.from(`Dataset {\n    Float32 time[time = 37];\n    Float32 x_wind10[time = 37][ni = ${H}][nj = ${W}];\n    Float32 y_wind10[time = 37][ni = ${H}][nj = ${W}];\n} test;\n\nData:\n`);
+    const pack = a => { const o = Buffer.alloc(8 + a.length * 4); o.writeUInt32BE(a.length, 0); o.writeUInt32BE(a.length, 4); a.forEach((z, k) => o.writeFloatBE(z, 8 + k * 4)); return o; };
+    return new Response(Buffer.concat([head, pack(Array.from({length: 37}, (_, k) => hour + k * 3)), pack(x), pack(y)]));
+  };
+  const greek = await R.loadTurned([23, 36, 27, 39], R.MODELS.find(m => m.turned)).catch(e => { bad.push('POSEIDON: ' + e.message); });
+  global.fetch = real;
+  if (greek) for (const [lat, lon, h] of [[36, 23, 0], [37.31, 25.17, 7], [39, 27, 100]]) { const w = R.windAt(greek, lat, lon, greek.t0 + h * 3600); if (!w || Math.abs(w.kn - 12) > .02 || Math.abs(w.dir - 300) > .1) bad.push('POSEIDON: Wind ' + JSON.stringify(w) + ' statt 12 kn aus 300 Grad'); }
+  else if (!bad.length) bad.push('POSEIDON: keine Daten');
+  if (!R.modelsFor([23, 36, 27, 39]).some(m => m.turned) || R.modelsFor([10, 54, 13, 56]).some(m => m.turned)) bad.push('POSEIDON: falsches Gebiet');
   if (renew) { fs.writeFileSync(FILE, '{\n' + Object.entries(now).map(([k, x]) => '  ' + JSON.stringify(k) + ': ' + JSON.stringify(x)).join(',\n') + '\n}\n'); return bad; }
   const old = JSON.parse(fs.readFileSync(FILE));
   for (const k in now) if (JSON.stringify(old[k]) !== JSON.stringify(now[k])) bad.push(k + ': bisher ' + JSON.stringify(old[k]) + ', jetzt ' + JSON.stringify(now[k]));
