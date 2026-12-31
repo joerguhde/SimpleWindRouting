@@ -6,7 +6,7 @@ Simple wind routing web app in addition to a navigation app like Orca or Navioni
 
 Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Die App läuft im Browser, ist für das iPad gemacht und braucht kein Konto.
 
-> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse und Verkehrsregeln berücksichtigt das Routing nicht. Verkehrstrennungsgebiete und Sperrzonen beachtet es auf Wunsch (Beta), aber nach nicht amtlichen Daten. Prüfe jede Route auf einer Seekarte.
+> **Nicht zum Navigieren.** Tiefen, trockenfallendes Watt, Hindernisse und Verkehrsregeln berücksichtigt das Routing nicht. Verkehrstrennungsgebiete und Sperrzonen beachtet es, solange die Haken gesetzt sind (Beta), aber nach nicht amtlichen Daten. Prüfe jede Route auf einer Seekarte.
 
 ![Drei Routen von Paros nach Lavrio](bild.png)
 
@@ -21,7 +21,7 @@ Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Di
 
 Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Home-Bildschirm: in Safari „Teilen“, dann „Zum Home-Bildschirm“.
 
-**Gebiet:** Europas Küsten von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.
+**Gebiet:** Europas Küsten von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen. Solange kein Track geladen ist, schraffiert die Karte alles, wofür Daten fehlen.
 
 **Gezeitenreviere:** Die App kennt nur die Küstenlinie bei Hochwasser. Routen können über Watt führen. Es hilft, Wegpunkte ins Fahrwasser zu ziehen.
 
@@ -41,7 +41,7 @@ Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist ora
   | AEMET | 2,5 km | Kanaren, zwei Tage |
 
 - **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren. Knicke werden danach zu Kurven gerundet, wo das keine Zeit kostet. Wenden und Halsen bleiben Knicke.
-- **Fahrt:** Polar mal eingestellte Leistung, in der astronomischen Nacht zusätzlich mal Nachtleistung.
+- **Fahrt:** Polar mal eingestellte Leistung (Standard 90 %), in der astronomischen Nacht zusätzlich mal Nachtleistung.
 - **Manöver:** Wende und Halse kosten je 60 Sekunden. Die Route darf um den eingestellten Prozentsatz länger dauern (Standard 3 %), wenn dadurch Manöver wegfallen. Auf der Karte ist eine Wende ein Kegel, eine Halse ein Punkt.
 - **Wellen:** Windsee und Dünung bremsen je nach Höhe, Periode, Richtung und Wasserlinienlänge. Das ist eine Näherung.
 - **Engstellen:** Wo das Gitter zu grob ist, legt die App erst einen feinen Weg durchs Fahrwasser. Kreuzen zählt dort pauschal.
@@ -83,7 +83,7 @@ In einer eigenen Kopie muss die Adresse der Datei in `routing.js` (Eintrag `aeme
 
 ## Verkehrstrennung und Sperrzonen (Beta)
 
-Zwei Haken unten in der Leiste blenden Verkehrstrennungsgebiete und Sperrzonen auf der Karte ein, und das Routing beachtet sie dann. Ohne Haken führt die Route hindurch. Die Daten sind nicht amtlich, können fehlen, falsch oder veraltet sein.
+Zwei Haken unten in der Leiste blenden Verkehrstrennungsgebiete und Sperrzonen auf der Karte ein, und das Routing beachtet sie dann. Beide sind voreingestellt. Ohne Haken führt die Route hindurch. Die Daten sind nicht amtlich, können fehlen, falsch oder veraltet sein.
 
 - Quelle ist OpenStreetMap (`seamark:type`). Eine GitHub Action (`.github/workflows/zonen.yml`) holt die Einträge einmal im Monat über Overpass, `zonen/zonen.py` bereitet sie auf.
 - Das Ergebnis `zonen.json` liegt im Zweig `zonen`, immer nur der letzte Stand. Die App lädt es erst, wenn ein Haken gesetzt ist.

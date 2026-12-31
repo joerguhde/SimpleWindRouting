@@ -70,6 +70,7 @@ button:disabled{opacity:.3;cursor:default}
 #timebar>label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-variant-numeric:tabular-nums}
 #time{width:100%;height:40px;margin:0;accent-color:var(--ink)}
 .barbs{pointer-events:none}
+.nodata{padding:4px 8px;border-radius:6px;background:#fffd;color:#12222e;font-size:14px}.leaflet-bottom .nodata{margin-bottom:28px}
 .sign{overflow:visible;display:block}.sign path,.sign circle{stroke:#fff;stroke-width:2;stroke-linejoin:round}.sign .pit{fill:#fff;stroke-width:1}
 .key{display:flex;flex-wrap:wrap;gap:2px 18px;border-top:1px solid var(--line);padding:5px 0 4px;font-size:15px}
 .key span,.wind span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.key svg{fill:var(--ink)}.key .dots{stroke:var(--ink);stroke-width:2.8;stroke-linecap:round;stroke-dasharray:.1 5.4}
@@ -148,7 +149,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
         <div class="motor">
       <label for="bLwl">Wasserlinienlänge</label><span><input id="bLwl" type="number" inputmode="decimal" min="4" max="40" step="0.01" class="todo"> m</span><button class="q" type="button" data-help="bLwl" aria-label="Info: Wasserlinienlänge"><i>i</i></button>
       <label for="bWave">Wellenbremse</label><span><input id="bWave" type="number" inputmode="numeric" min="0" max="300" step="5" value="100"> %</span><button class="q" type="button" data-help="bWave" aria-label="Info: Wellenbremse"><i>i</i></button>
-      <label for="bPerf">Leistung der Polar</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="100"> %</span><button class="q" type="button" data-help="bPerf" aria-label="Info: Leistung der Polar"><i>i</i></button>
+      <label for="bPerf">Leistung der Polar</label><span><input id="bPerf" type="number" inputmode="numeric" min="30" max="120" step="5" value="90"> %</span><button class="q" type="button" data-help="bPerf" aria-label="Info: Leistung der Polar"><i>i</i></button>
       <label for="bNight">Leistung bei Nacht</label><span><input id="bNight" type="number" inputmode="numeric" min="10" max="100" step="5" value="60"> %</span><button class="q" type="button" data-help="bNight" aria-label="Info: Leistung bei Nacht"><i>i</i></button>
         </div>
         <h3 class="line">Motor</h3>
@@ -208,8 +209,8 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 
   <footer>
     <div class="cap"><label class="check"><input id="marks" type="checkbox" checked>Seezeichen anzeigen</label><button class="q" type="button" data-help="marks" aria-label="Info: Seezeichen anzeigen"><i>i</i></button></div>
-    <div class="cap"><label class="check"><input id="tss" type="checkbox">Verkehrstrennung beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Verkehrstrennung"><i>i</i></button></div>
-    <div class="cap"><label class="check"><input id="stop" type="checkbox">Sperrzonen beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Sperrzonen"><i>i</i></button></div>
+    <div class="cap"><label class="check"><input id="tss" type="checkbox" checked>Verkehrstrennung beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Verkehrstrennung"><i>i</i></button></div>
+    <div class="cap"><label class="check"><input id="stop" type="checkbox" checked>Sperrzonen beachten (Beta)</label><button class="q" type="button" data-help="zones" aria-label="Info: Sperrzonen"><i>i</i></button></div>
     <p class="note">Das Routing kennt keine Tiefen. Verkehrstrennung und Sperrzonen beachtet es nur mit Haken, die Daten sind nicht amtlich. Nur zur Planung, nicht zum Navigieren. Wind: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
     <p class="note"><a href="kontakt.html">Kontakt, Datenschutz und Rechtliches</a></p>
     <button id="reset" type="button">Alles zurücksetzen</button>
@@ -255,10 +256,10 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   </ul>
   <h2>Was die App nicht kann</h2>
   <ul>
-    <li>Beim Routing kennt sie keine Wassertiefen und Felsen. Verkehrstrennungsgebiete und Sperrzonen beachtet sie nur, wenn du unten in der Leiste die Haken setzt. Die Daten sind nicht amtlich und können fehlen. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
+    <li>Beim Routing kennt sie keine Wassertiefen und Felsen. Verkehrstrennungsgebiete und Sperrzonen beachtet sie nur, solange unten in der Leiste die Haken gesetzt sind. Die Daten sind nicht amtlich und können fehlen. Prüfe jede Route auf einer Seekarte. Zum Navigieren ist sie nicht geeignet.</li>
     <li>Die Küste ist vereinfacht. Routen halten möglichst 0,3 sm Abstand, an engen Stellen weniger.</li>
     <li><b>Watt und Gezeiten:</b> Die App kennt nur die Küstenlinie bei Hochwasser. In der Nordsee, im Kanal und am Atlantik kann eine Route über Flächen führen, die bei Ebbe trockenfallen. Ziehe dort Wegpunkte ins Fahrwasser. Gezeitenstrom ist eingerechnet, in Engstellen aber oft zu schwach. Wasserstände fehlen.</li>
-    <li>Sie rechnet für ganz Europas Küsten: von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen.</li>
+    <li>Sie rechnet für ganz Europas Küsten: von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren und Island fehlen. Solange kein Track geladen ist, ist auf der Karte alles schraffiert, wofür Daten fehlen.</li>
     <li>Kanäle wie der Nord-Ostsee-Kanal oder der Kanal von Korinth und die Höhe von Brücken sind nicht berücksichtigt.</li>
     <li>In sehr engen Durchfahrten wie den Dardanellen zeichnet sie keine Kreuzschläge, sondern rechnet sie pauschal ein. In Schären und Fjorden kann das Rechnen deutlich länger dauern.</li>
     <li>Wind, Wellen und Strömung sind Vorhersagen in einem groben Raster. Böen am Kap, Düsen und Hafeneinfahrten fehlen.</li>
@@ -304,7 +305,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="routing.js?v=15"></script>
+<script src="routing.js?v=16"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -429,10 +430,11 @@ const parsePolar = (text, name) => {
 /* ---------- Karte ---------- */
 let state = null;                                          // {routes: [{name, pts}], index}
 let undo = [];                                             // Punktlisten vor jedem Löschen
+const AREA = (([W, S, O, N]) => [[S, W], [N, O]])(Routing.AREAS[0]);   // Gebiet mit Küstendaten
 let map = null, layer = null, windLayer = null, seamarks = null;
 const say = (t, bad) => { $('msg').textContent = t; $('msg').hidden = !t; $('msg').className = bad ? 'bad' : ''; };
 if (window.L) {
-  map = L.map('map', {zoomControl: false}).fitBounds([[31, -14], [64, 34]]);
+  map = L.map('map', {zoomControl: false}).fitBounds(AREA);
   L.control.zoom({position: 'topright', zoomInTitle: 'Vergrößern', zoomOutTitle: 'Verkleinern'}).addTo(map);
   L.control.scale({imperial: false, position: 'topleft'}).addTo(map);
   const base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
@@ -506,6 +508,22 @@ const showZones = async () => {
   } catch { say(NOZONES, true); }
 };
 
+/* ---------- Gebiet ohne Daten ----------
+   Ohne Track ist alles schraffiert, wo Küstendaten fehlen. Wind gibt es im ganzen Gebiet der Küstendaten (ECMWF, ARPEGE) */
+let blank = null;
+const showBlank = on => {
+  if (!map) return;
+  if (!blank) {
+    map.createPane('blank').style.zIndex = 330;            // unter Zonen und Routen
+    const renderer = L.svg({pane: 'blank', padding: 1}).addTo(map), [[S, W], [N, O]] = AREA;
+    renderer._container.insertAdjacentHTML('afterbegin', '<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H9V9H0z" fill="#5b6770" fill-opacity=".42"/><path d="M0 0V9" stroke="#33414c" stroke-opacity=".6" stroke-width="2.5"/></pattern></defs>');
+    const key = L.control({position: 'bottomleft'});
+    key.onAdd = () => { const e = L.DomUtil.create('div', 'nodata'); e.textContent = 'Schraffiert: keine Daten'; return e; };
+    blank = [L.polygon([[[-85, -720], [85, -720], [85, 720], [-85, 720]], [[S, W], [N, W], [N, O], [S, O]]], {renderer, pane: 'blank', interactive: false, color: '#33414c', weight: 1.5, fillOpacity: 1, fillColor: 'url(#hatch)'}), key];
+  }
+  blank.forEach(x => on ? x.addTo(map) : x.remove());
+};
+
 const current = () => state && state.routes[state.index];
 const fit = () => map && layer.getLayers().length && map.fitBounds(layer.getBounds(), {padding: [50, 50], maxZoom: 14});
 let lines = [], dots = [];                                 // gezeichnete Linien und je Wegpunkt seine Marken, zum Verschieben
@@ -529,7 +547,7 @@ const thin = () => {
 map?.on('zoomend', thin);
 const draw = refit => {
   const r = current();
-  $('info').hidden = !r;
+  $('info').hidden = !r; showBlank(!r);
   clearRouting();
   layer?.clearLayers(); lines = []; dots = [];
   if (!r) { $('list').replaceChildren(); return; }
@@ -1021,7 +1039,7 @@ const HELP = {
     'Sie bestimmt, wie stark Wellen bremsen: Dieselbe Welle bremst ein kurzes Boot mehr als ein langes. Auf die Fahrt bei glattem Wasser hat sie keinen Einfluss, die steht in der Polar.'],
   bWave: ['Wellenbremse', 'Wie stark Wellen das Boot bremsen, unter Segeln und unter Motor. 100 % ist die normale Rechnung, 50 % die halbe Wirkung, 0 % schaltet sie aus.',
     'Hohe Wellen bremsen mehr als niedrige und kurze mehr als lange. Von vorn wirken sie am stärksten, von achtern gar nicht. Beispiel: 1,5 m Welle mit 4,5 s Periode genau von vorn kostet bei 11,69 m Wasserlinie rund 16 % Fahrt. Mehr als 50 % zieht die App nie ab.'],
-  bPerf: ['Leistung der Polar', 'Wie viel von der Polar dein Boot wirklich schafft. Polaren gelten für ideale Bedingungen, eine beladene Fahrtenyacht ist meist langsamer. 100 % lässt die Polar unverändert.',
+  bPerf: ['Leistung der Polar', 'Wie viel von der Polar dein Boot wirklich schafft. Polaren gelten für ideale Bedingungen, eine beladene Fahrtenyacht ist meist langsamer. Voreingestellt sind 90 %, 100 % lässt die Polar unverändert.',
     'Der Wert gilt für jeden Wind und jeden Winkel unter Segeln: Bei 85 % werden aus 7 kn rund 6 kn. Auf die Fahrt unter Motor wirkt er nicht. Zum Einstellen vergleichst du berechnete und echte Fahrzeiten.'],
   bNight: ['Leistung bei Nacht', 'Wie schnell du nachts segelst, zum Beispiel weil du früher reffst. 100 % heißt so schnell wie am Tag.',
     'Der Wert kommt zur Leistung der Polar dazu: Bei 85 % und 60 % bleiben nachts 51 % der Polar. Als Nacht gilt die Zeit vom Ende der astronomischen Abenddämmerung bis zum Beginn der Morgendämmerung, also wenn die Sonne mehr als 18 Grad unter dem Horizont steht. Die App berechnet das für Ort und Datum.',
@@ -1046,7 +1064,7 @@ const HELP = {
     'Mit „Böen“ rechnet die App so, als würde der Wind ständig mit Böenstärke wehen. Das ergibt oft zu schnelle Zeiten, zeigt aber, wie sich die Route bei mehr Wind ändert. Für die Fahrzeit ist der mittlere Wind die bessere Wahl. Beide Ergebnisse bleiben gespeichert, bis du die App neu lädst. Umschalten rechnet sie also nicht neu.'],
   marks: ['Seezeichen anzeigen', 'Blendet Tonnen, Leuchtfeuer und andere Seezeichen von OpenSeaMap auf der Karte ein. Auf die Berechnung hat das keinen Einfluss.'],
   zones: ['Verkehrstrennung und Sperrzonen (Beta)',
-    '<b>Haken gesetzt:</b> Die Karte zeigt die Gebiete, und das Routing beachtet sie. Ohne Haken führt die Route einfach hindurch. Änderst du einen Haken, tippe danach auf „Neu rechnen“.',
+    '<b>Haken gesetzt:</b> Die Karte zeigt die Gebiete, und das Routing beachtet sie. Beide sind von Anfang an gesetzt. Ohne Haken führt die Route einfach hindurch. Änderst du einen Haken, tippe danach auf „Neu rechnen“.',
     '<b>So quert die Route:</b> Einbahnwege und Trennzone nur mit dem Bug im rechten Winkel zur Fahrtrichtung, höchstens 10° daneben. Eine Strömung ist eingerechnet, die Abdrift durch Wind nicht. Ist das Boot dort unter Segeln zu langsam, läuft gleich der Motor, falls er eingestellt ist. Sonst geht es außen herum. Im Ergebnis steht, auf welchem Kurs der Bug beim Queren liegt.',
     '<b>Sperrzonen</b> umfährt die Route wie Land. Zeitweise Sperrungen zählen nur, wenn sie in die Woche ab der Abfahrt fallen. Liegt ein Wegpunkt in einer Zone, beachtet die App diese Zone nicht und sagt es dir.',
     '<b>Violett, Verkehrstrennung:</b> Einbahnwege der Schifffahrt. Pfeile zeigen die Fahrtrichtung, sie erscheinen erst beim Hineinzoomen. Gestrichelt sind die eingetragenen Grenzen, gefüllt ist die Trennzone. Längs in einem Einbahnweg fährt die Route nie, auch nicht in Fahrtrichtung. Wo Breite und Grenzen in den Daten fehlen, beachtet sie den Weg nicht.',
@@ -1099,9 +1117,9 @@ $('reset').onclick = () => {
   const done = () => location.replace(location.pathname);
   try { const q = indexedDB.deleteDatabase('windrouting'); q.onsuccess = q.onerror = q.onblocked = done; } catch { done(); }
 };
-$('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); };
+$('clear').onclick = () => { state = null; undo = []; say(''); draw(); save(); map?.fitBounds(AREA); };
 $('marks').onchange = e => { if (map) e.target.checked ? seamarks.addTo(map) : seamarks.remove(); };
-try { const z = JSON.parse(localStorage.getItem(ZONES)); $('tss').checked = !!z?.[0]; $('stop').checked = !!z?.[1]; } catch {}
+try { const z = JSON.parse(localStorage.getItem(ZONES)); if (z) { $('tss').checked = !!z[0]; $('stop').checked = !!z[1]; } } catch {}
 $('tss').onchange = $('stop').onchange = () => { try { localStorage.setItem(ZONES, JSON.stringify([$('tss').checked, $('stop').checked])); } catch {} showZones(); if (shown.length) rsay('Haken geändert: Die Routen gelten noch für die alte Einstellung. Tippe auf „Neu rechnen“.'); };
 showZones();
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
@@ -1116,6 +1134,7 @@ try {
   const s = JSON.parse(localStorage.getItem(KEY));
   if (s?.routes?.[s.index]?.pts?.length > 1) { state = s; draw(true); }
 } catch {}
+if (!state) showBlank(true);
 mark();
 // Was vom letzten Besuch gespeichert ist, startet zugeklappt
 fold('boat', !(polar && lwlOk())); fold('track', !state);

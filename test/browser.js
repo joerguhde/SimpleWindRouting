@@ -44,14 +44,18 @@ module.exports = async (level, shots) => {
     await page.goto('http://app/');
     const todo = () => page.evaluate(() => [...document.querySelectorAll('.todo')].filter(e => e.checkVisibility()).map(e => e.id).join()), seen = s => $(s).isVisible();
     check(await todo() === 'polarBtn,gpxBtn' && !await seen('#boatSet') && !await seen('#run'), 'Leerer Start: orange ist ' + await todo());
-    await shot('leer');
+    check(await $('#tss').isChecked() && await $('#stop').isChecked() && await $('#bPerf').inputValue() === '90', 'Vorgaben: Haken oder Leistung falsch');
+    const blank = () => page.evaluate(() => { const p = document.querySelector('.leaflet-blank-pane g path'); return !!p && /hatch/.test(getComputedStyle(p).fill) && !!document.querySelector('.nodata'); });
+    check(await blank(), 'Gebiet ohne Daten nicht schraffiert');
+    await shot('leer'); await page.setViewportSize({width: 390, height: 800}); await page.waitForTimeout(300); await shot('leer-handy'); await page.setViewportSize({width: 1180, height: 820});
+    await page.uncheck('#tss'); await page.uncheck('#stop');
     await page.evaluate(p => localStorage.setItem('windrouting.polar', JSON.stringify(p)), D.polar);
     await page.reload();
     check(await todo() === 'bLwl,gpxBtn' && /Wasserlinienlänge, GPX/.test(await text('#missing')), 'Wasserlinie fehlt: orange ist ' + await todo());
     await page.fill('#bLwl', '11.69'); await page.press('#bLwl', 'Tab'); await shot('boot');
     await page.click('#boat .ready'); check(!await seen('#bLwl') && /11,69 m/.test(await text('#boatShort')), 'Boot klappt nicht zu');
     await route('Split–Vis', 1);
-    check(await seen('#list'), 'Track nach dem Import nicht offen'); await $('#track').evaluate(e => e.scrollIntoView()); await shot('track');
+    check(!await blank(), 'Schraffur bleibt trotz Track'); check(await seen('#list'), 'Track nach dem Import nicht offen'); await $('#track').evaluate(e => e.scrollIntoView()); await shot('track');
     await page.click('#track .ready'); check(!await seen('#list') && /sm/.test(await text('#trackShort')), 'Track klappt nicht zu');
     check(/Ankunft/.test(await text('#results')), 'Ergebnis ohne Ankunft');
     check(await $('.leaflet-signs-pane .boat').count() === 1, 'Kein Boot auf der Karte');
@@ -115,7 +119,7 @@ module.exports = async (level, shots) => {
       await page.reload(); check(await points() === 3, 'Route nach Neuladen weg'); check(!await seen('#bLwl') && !await seen('#list') && await seen('#go'), 'Gespeichertes startet nicht zugeklappt'); check(await $('#stop').isChecked() && !await $('#tss').isChecked(), 'Haken nicht gemerkt');
       const reset = async () => { await page.click('#reset'); await page.waitForTimeout(400); };
       page.once('dialog', d => d.dismiss()); await reset(); check(await points() === 3, 'Abbrechen setzt trotzdem zurück');
-      page.once('dialog', d => d.accept()); await reset(); check(await page.evaluate(() => localStorage.length) === 0 && await points() === 0, 'Zurücksetzen unvollständig');
+      page.once('dialog', d => d.accept()); await reset(); check(await page.evaluate(() => localStorage.length) === 0 && await points() === 0, 'Zurücksetzen unvollständig'); check(await blank() && await $('#tss').isChecked(), 'Nach Zurücksetzen fehlen Schraffur oder Haken');
       if (level > 2) {
         /* Lange Strecke mit allen Modellen */
         await page.evaluate(p => localStorage.setItem('windrouting.polar', JSON.stringify(p)), D.polar);
