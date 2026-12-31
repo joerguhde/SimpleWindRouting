@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Zugriff</title><pre id="o">läuft</pre><script>
+(async () => {
+  const b = 'https://poseidonlas.ath.hcmr.gr/thredds/dodsC/las/forecast/forecastmeteomedmodel', out = [];
+  for (const [n, u, o] of [['offen lesen', b + '.dds', {}], ['Werte lesen', b + '.ascii?time', {}], ['nur erreichbar', b + '.dds', {mode: 'no-cors'}]])
+    try { const r = await fetch(u, o); out.push(n + ': ' + r.type + ' ' + r.status + ' ' + (await r.text()).slice(0, 80)); } catch (e) { out.push(n + ': FEHLER ' + e.message); }
+  document.getElementById('o').textContent = 'FERTIG\n' + out.join('\n');
+})();
+</script>
