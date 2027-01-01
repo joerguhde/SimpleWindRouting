@@ -12,6 +12,7 @@ Diese Datei ist öffentlich. Hier steht nur, was dauerhaft gilt. Kein Versionsst
 - App schlank halten. Nichts einbauen, was nicht besprochen ist. Ideen nur vorschlagen.
 - Neue Funktionen: erst Bewertung oder Plan, bei Optik ein Mock-up, dann Freigabe abwarten.
 - Nach der Freigabe einbauen, testen, direkt auf `main` veröffentlichen.
+- Beim Umsetzen jeden Schritt einzeln melden: Einbauen, Testen, Commit, Hochladen, Live-Prüfung. Vorher kurz sagen, was passiert und wie lange es etwa dauert, danach das Ergebnis. Warten, Probleme mit Ursache und Abweichungen vom Besprochenen sofort nennen.
 - README, Hilfe (`#guide`) und Info-Texte (`HELP`) immer gleich mit anpassen.
 - Erledigte Issues mit kurzem Kommentar schließen (Version nennen). Neue Issues nur nach Auftrag.
 - Öffentlich stehen dürfen nur Kontakt und PayPal-Link, wie sie in `kontakt.html` und `README.md` stehen. Keine weiteren privaten Daten, auch nicht in Issues und Commits.
