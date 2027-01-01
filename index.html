@@ -1157,7 +1157,7 @@ for (const id of ['boat', 'track']) {
 const slim = on => { document.body.classList.toggle('slim', on); $(on ? 'menu' : 'hide').focus(); };
 $('hide').onclick = () => slim(true); $('menu').onclick = () => slim(false);
 // Version der geladenen App und ihr Commit bei GitHub, beides steht in der Feedback-Mail
-const STAND = '5bfd433';
+const STAND = 'a6954af';
 const VERSION = document.querySelector('script[src^="routing.js"]').src.split('v=')[1]; $('version').textContent = VERSION;
 // Warnung beim ersten Start, bis sie bestätigt ist; Adresse kodiert wie auf der Kontaktseite
 const WARNED = 'windrouting.warned';
