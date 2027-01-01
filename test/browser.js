@@ -100,6 +100,12 @@ module.exports = async (level, shots) => {
       check(!await view(), 'Alles zeigen: Probe ist schon ganz im Bild'); await page.click('#all'); await page.waitForTimeout(500); check(await view(), 'Alles zeigen: Route nicht ganz im Bild bei Breite ' + w);
       const gap = await page.evaluate(() => document.querySelector('#timebar').getBoundingClientRect().top - document.querySelector('.tools').getBoundingClientRect().bottom); check(gap >= 0, 'Kartenknöpfe stoßen an das Windfeld: ' + gap); await shot('knoepfe-' + w);
     }
+    /* Als Web-App: Abstand zum oberen Rand, eigener Hinweis */
+    const solo = on => page.evaluate(on => { Object.defineProperty(navigator, 'standalone', {value: on, configurable: true}); document.documentElement.classList.toggle('solo', on); }, on);
+    const tops = () => page.evaluate(() => ['.leaflet-control-zoom', '.leaflet-control-scale', '#guideOpen'].map(s => document.querySelector(s).getBoundingClientRect().top)), flat = await tops();
+    await solo(true); await page.setViewportSize({width: 798, height: 1148}); await page.waitForTimeout(300);
+    await page.click('#here'); await page.waitForFunction(() => !document.querySelector('#tip').hidden); check(/Standort und stelle app auf „Erlauben“/.test(await text('#tip')), 'Hinweis in der Web-App: ' + await text('#tip')); check((await tops()).slice(0, 2).every((y, i) => y === flat[i] + 14), 'Web-App: Kartenelemente zu weit oben'); await shot('web-app');
+    await solo(false); await page.evaluate(() => { document.querySelector('#tip').hidden = true; }); await page.setViewportSize({width: 390, height: 800}); await page.waitForTimeout(300);
     await page.click('#here'); await page.waitForFunction(() => !document.querySelector('#tip').hidden); check(/nicht freigegeben/.test(await text('#tip')) && !await $('.here').count(), 'Standort ohne Freigabe: ' + await text('#tip')); await shot('standort-ohne');
     // wie in Safari: Die Seite selbst bekommt nach dem Nein keinen Standort mehr, nur ein neuer Rahmen
     await page.addInitScript(() => { if (window !== top) navigator.geolocation.getCurrentPosition = ok => ok({coords: {latitude: 43.3, longitude: 16.3}}); });
