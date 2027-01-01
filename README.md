@@ -118,6 +118,8 @@ Es gibt keinen Build-Schritt. `index.html` ist die Oberfläche, `routing.js` der
 
 Tests liegen in `test/` und brauchen Node und Python. Einmal dort `npm install` und `npx playwright install chromium`, danach zum Beispiel `node test/test.js`. Die Stufen stehen am Anfang der Datei. Die App lädt den Ordner nicht.
 
+Regeln und Aufbau für die Arbeit mit Claude stehen in `CLAUDE.md`, geplante Verbesserungen in den [Issues](https://github.com/joerguhde/SimpleWindRouting/issues).
+
 **Versionen:** Die Nummer hinter `routing.js?v=` in `index.html` ist die Version der App und steigt bei jeder Veröffentlichung. Danach kommt die Kennung dieses Commits als `STAND` in `index.html`, in einem zweiten Commit. Die Feedback-Mail aus der App nennt die Version und verlinkt den Stand.
 
 ## Feedback
