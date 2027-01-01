@@ -747,7 +747,8 @@ const Routing = (() => {
   };
 
   /* ---------- Wind von Open-Meteo ----------
-     area: [W, S, O, N] oder Funktion (lon, lat). Ohne area gilt das Modell überall. file: eigene Datei statt Open-Meteo */
+     area: [W, S, O, N] oder Funktion (lon, lat). Ohne area gilt das Modell überall. file: eigene Datei statt Open-Meteo.
+     Die Reihenfolge gilt auch fürs Rechnen und für die Liste: erst die lokalen Spezialmodelle, dann vom feinsten zum gröbsten Raster */
   // DMI und MET Norway rechnen auf einem Lambert-Gitter: Mitte lon0/lat0, Ecke unten links, Ausdehnung in km
   const lambert = (lon0, lat0, corner, w, h) => {
     const n = Math.sin(lat0 * RAD), F = Math.cos(lat0 * RAD) * Math.tan(Math.PI / 4 + lat0 * RAD / 2) ** n / n, r = lat => 6371.229 * F / Math.tan(Math.PI / 4 + lat * RAD / 2) ** n;
@@ -755,22 +756,22 @@ const Routing = (() => {
     return (lon, lat) => { const [x, y] = xy(lon, lat); return x > x0 && y > y0 && x < x0 + w && y < y0 + h; };
   };
   const MODELS = [
+    {id: 'poseidon_med', name: 'POSEIDON', color: '#7b2fbe', from: 'Griechisches Zentrum für Meeresforschung (HCMR)', km: 5.5, area: [18, 32.5, 32, 43], file: 'https://poseidonlas.ath.hcmr.gr/thredds/dodsC/las/forecast/forecastmeteomedmodel', turned: true, note: 'Werte alle 3 Stunden, keine Böen'},
+    {id: 'aemet_canarias', name: 'AEMET', color: '#7b2fbe', from: 'Spanischer Wetterdienst AEMET (HARMONIE-AROME)', km: 2.5, area: [-19.6, 26.4, -12, 30.6], file: 'https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/daten/kanaren.json', note: 'Windstärke aus Farbstufen von gut 5 kn zurückgerechnet'},
+    {id: 'metno_nordic', name: 'MET Nordic', color: '#6b5d00', from: 'MET Norway', km: 1, meta: 'metno_nordic_pp', area: lambert(15, 63, [1.9185, 52.3027], 1795, 2320)},
+    {id: 'italia_meteo_arpae_icon_2i', name: 'ICON-2I', color: '#111111', from: 'ItaliaMeteo, ARPAE', km: 2, meta: 'italia_meteo_arpae_icon_2i', area: [3, 33.7, 22, 48.9]},
+    {id: 'dmi_harmonie_arome_europe', name: 'HARMONIE', color: '#7b2fbe', from: 'Dänischer Wetterdienst DMI', km: 2, meta: 'dmi_harmonie_arome_europe', area: lambert(-8, 55.5, [-25.422, 39.671], 3810, 3210)},
+    {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f', from: 'Météo-France', km: 2.5, meta: 'meteofrance_arome_france0025', area: [-12, 37.5, 16, 55.4]},
     {id: 'icon_eu', name: 'ICON-EU', color: '#1553c4', from: 'Deutscher Wetterdienst', km: 6.5, meta: 'dwd_icon_eu_native', area: [-23.5, 29.5, 62.5, 70.5]},
     {id: 'ecmwf_ifs', name: 'ECMWF', color: '#0b7a3b', from: 'ECMWF (IFS)', km: 9, meta: 'ecmwf_ifs'},
-    {id: 'meteofrance_arpege_europe', name: 'ARPEGE', color: '#d45500', from: 'Météo-France', km: 11, meta: 'meteofrance_arpege_europe'},
-    {id: 'italia_meteo_arpae_icon_2i', name: 'ICON-2I', color: '#111111', from: 'ItaliaMeteo, ARPAE', km: 2, meta: 'italia_meteo_arpae_icon_2i', area: [3, 33.7, 22, 48.9]},
-    {id: 'meteofrance_arome_france', name: 'AROME', color: '#00828f', from: 'Météo-France', km: 2.5, meta: 'meteofrance_arome_france0025', area: [-12, 37.5, 16, 55.4]},
-    {id: 'dmi_harmonie_arome_europe', name: 'HARMONIE', color: '#7b2fbe', from: 'Dänischer Wetterdienst DMI', km: 2, meta: 'dmi_harmonie_arome_europe', area: lambert(-8, 55.5, [-25.422, 39.671], 3810, 3210)},
-    {id: 'metno_nordic', name: 'MET Nordic', color: '#6b5d00', from: 'MET Norway', km: 1, meta: 'metno_nordic_pp', area: lambert(15, 63, [1.9185, 52.3027], 1795, 2320)},
-    {id: 'aemet_canarias', name: 'AEMET', color: '#7b2fbe', from: 'Spanischer Wetterdienst AEMET (HARMONIE-AROME)', km: 2.5, area: [-19.6, 26.4, -12, 30.6], file: 'https://raw.githubusercontent.com/joerguhde/SimpleWindRouting/daten/kanaren.json', note: 'Windstärke aus Farbstufen von gut 5 kn zurückgerechnet'},
-    {id: 'poseidon_med', name: 'POSEIDON', color: '#7b2fbe', from: 'Griechisches Zentrum für Meeresforschung (HCMR)', km: 5.5, area: [18, 32.5, 32, 43], file: 'https://poseidonlas.ath.hcmr.gr/thredds/dodsC/las/forecast/forecastmeteomedmodel', turned: true, note: 'Werte alle 3 Stunden, keine Böen'}
+    {id: 'meteofrance_arpege_europe', name: 'ARPEGE', color: '#d45500', from: 'Météo-France', km: 11, meta: 'meteofrance_arpege_europe'}
   ];
   /* Modelle, die den ganzen Ausschnitt abdecken: höchstens fünf, sonst reicht das Abfragelimit nicht */
   const modelsFor = box => {
     const rim = []; for (let i = 0; i <= 8; i++) for (const k of [0, 8]) for (const [a, b] of [[i, k], [k, i]]) rim.push([box[0] + (box[2] - box[0]) * a / 8, box[1] + (box[3] - box[1]) * b / 8]);
     const has = m => !m.area || (typeof m.area === 'function' ? rim.every(p => m.area(...p)) : box[0] >= m.area[0] && box[1] >= m.area[1] && box[2] <= m.area[2] && box[3] <= m.area[3]);
     const list = MODELS.filter(has), italy = list.some(m => m.id === 'italia_meteo_arpae_icon_2i');
-    return list.filter(m => !(italy && m.id === 'dmi_harmonie_arome_europe')).slice(0, 5);   // HARMONIE ist für Atlantik, Nord- und Ostsee gedacht
+    return list.filter(m => !(italy && m.id === 'dmi_harmonie_arome_europe') && !(list.length > 5 && m.id === 'metno_nordic'));   // HARMONIE ist für Atlantik, Nord- und Ostsee gedacht, MET Nordic fällt bei sechs Modellen weg
   };
   const gridOf = (box, max, step) => {
     const w = box[2] - box[0], h = box[3] - box[1];

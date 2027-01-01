@@ -64,8 +64,8 @@ module.exports = async (level, shots) => {
     check(await $('#timebar').isVisible(), 'Kein Zeitregler');
     /* Export: Datei, und wo es geht das Teilen-Menü */
     const [load] = await Promise.all([page.waitForEvent('download'), page.click('#results .out')]), xml = fs.readFileSync(await load.path(), 'utf8');
-    check(/^Test ICON-EU \d\d\.\d\d\. \d{4}\.gpx$/.test(load.suggestedFilename()), 'Export heißt ' + load.suggestedFilename());
-    check(/<rte><name>Test ICON-EU/.test(xml) && (xml.match(/<rtept /g) || []).length > 1 && await page.evaluate(x => !new DOMParser().parseFromString(x, 'application/xml').querySelector('parsererror'), xml), 'Export ist keine lesbare Route');
+    check(/^Test ICON-2I \d\d\.\d\d\. \d{4}\.gpx$/.test(load.suggestedFilename()), 'Export heißt ' + load.suggestedFilename());
+    check(/<rte><name>Test ICON-2I/.test(xml) && (xml.match(/<rtept /g) || []).length > 1 && await page.evaluate(x => !new DOMParser().parseFromString(x, 'application/xml').querySelector('parsererror'), xml), 'Export ist keine lesbare Route');
     check(await page.evaluate(async () => { let got; navigator.canShare = () => true; navigator.share = async d => { got = d.files[0]; }; document.querySelector('#results .out').click(); await new Promise(r => setTimeout(r, 50)); delete navigator.canShare; delete navigator.share; return got?.name.endsWith('.gpx'); }), 'Teilen-Menü öffnet nicht');
     /* Verkehrstrennung und Sperrzonen: Fehler beim Laden, dann beide Haken */
     check(!await page.locator('.leaflet-zones-pane').count(), 'Zonen laden ohne Haken');
@@ -109,7 +109,7 @@ module.exports = async (level, shots) => {
       check(await pos() !== was, 'Verschieben geht nicht'); await page.click('#undo'); check(await pos() === was, 'Rückgängig nach Verschieben geht nicht');
       /* Der Export lässt sich wieder importieren */
       await page.setInputFiles('#file', {name: 'export.gpx', mimeType: '', buffer: Buffer.from(xml)}); await page.waitForTimeout(300);
-      check(await points() === xml.match(/<rtept /g).length && /ICON-EU/.test(await text('#trackShort').catch(() => '') || await $('#name').innerText()), 'Export lässt sich nicht wieder importieren');
+      check(await points() === xml.match(/<rtept /g).length && /ICON-2I/.test(await text('#trackShort').catch(() => '') || await $('#name').innerText()), 'Export lässt sich nicht wieder importieren');
       await gpx([[43.49, 16.43], [43.3, 16.25], [43.08, 16.21]]); await page.waitForTimeout(300);
       /* Sperrzone antippen, Hilfe mit Stand */
       await page.click('#fit'); await page.waitForTimeout(600);
@@ -117,6 +117,23 @@ module.exports = async (level, shots) => {
       check(at, 'Keine Sperrzone zum Antippen');
       if (at) { await page.mouse.click(...at); await page.waitForTimeout(400); const p = await text('.leaflet-popup-content'); check(/<b>Testzone<\/b>/.test(p) && /1\. April bis 10\. Juli/.test(p), 'Sperrzone antippen zeigt: ' + p); await page.keyboard.press('Escape'); }
       await page.click('[data-help=zones] >> nth=0'); check(/Stand: 02\.01\.2026/.test(await text('#helpX')) && /nicht amtlich/.test(await text('#helpX')), 'Hilfe zu Zonen ohne Stand'); await page.click('#helpClose');
+      /* Route antippen zeigt ihren Wind, auch knapp daneben und aus einer anderen Ansicht. Ausgeblendete Routen zählen nicht */
+      await route('Lavrio–Paros', 3); await page.waitForTimeout(600); const chosen = () => $('#results .pick[aria-pressed=true]').allInnerTexts();
+      check((await $('#results .pick').allInnerTexts()).join() === 'ICON-EU,ECMWF,ARPEGE', 'Reihenfolge der Modelle falsch');
+      // je Route der Punkt mit dem größten Abstand zu den anderen, dort dx Pixel daneben
+      const spot = (k, dx) => page.evaluate(([c, dx]) => {
+        const all = [...document.querySelectorAll('path.wr')].flatMap(p => { const t = p.getScreenCTM(), n = p.getTotalLength(), out = []; for (let d = 0; d <= n; d += 3) { const q = p.getPointAtLength(d).matrixTransform(t); out.push([p.getAttribute('stroke') === c, q.x, q.y]); } return out; }), rest = all.filter(q => !q[0]);
+        const far = all.filter(q => q[0]).map(q => [Math.min(999, ...rest.map(o => Math.hypot(o[1] - q[1], o[2] - q[2]))), q]).sort((a, b) => b[0] - a[0])[0]; return {gap: far[0], at: [far[1][1] + dx, far[1][2]]};
+      }, [['#1553c4', '#0b7a3b', '#d45500'][k], dx]);
+      for (const k of [2, 0, 1]) {
+        const name = ['ICON-EU', 'ECMWF', 'ARPEGE'][k], {gap, at} = await spot(k, 0); await page.click('.mode label:has([value=wave])'); await page.mouse.click(...at); await page.waitForTimeout(300);
+        check(gap > 2 && (await chosen()).join() === name && await text('#tModel') === 'Wind ' + name, 'Route ' + name + ' antippen zeigt ' + await text('#tModel') + ', Abstand ' + gap.toFixed(1)); await shot('tipp-' + name);
+      }
+      const gone = (await spot(0, 0)).at; for (const k of [0, 1]) await $('#results button[aria-label^="Route"]').nth(k).click();
+      await page.mouse.click(...gone); await page.waitForTimeout(300); check((await chosen()).join() !== 'ICON-EU', 'Ausgeblendete Route lässt sich antippen');
+      const side = (await spot(2, 14)).at; await page.click('.mode label:has([value=wave])'); await page.mouse.click(...side); await page.waitForTimeout(300); check((await chosen()).join() === 'ARPEGE', 'Tipp 14 Pixel neben der Route trifft nicht');
+      for (const k of [0, 1]) await $('#results button[aria-label^="Route"]').nth(k).click();
+      await gpx([[43.49, 16.43], [43.3, 16.25], [43.08, 16.21]]); await page.waitForTimeout(300);
       /* Neu laden behält die Route, Zurücksetzen löscht alles */
       await page.reload(); check(await points() === 3, 'Route nach Neuladen weg'); check(!await seen('#bLwl') && !await seen('#list') && await seen('#go'), 'Gespeichertes startet nicht zugeklappt'); check(await $('#stop').isChecked() && !await $('#tss').isChecked(), 'Haken nicht gemerkt');
       const reset = async () => { await page.click('#reset'); await page.waitForTimeout(400); };

@@ -29,19 +29,19 @@ Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist ora
 
 ## Wie die App rechnet
 
-- **Wind:** Je nach Gebiet zwei bis fünf Modelle. Jedes ergibt eine eigene Route.
+- **Wind:** Je nach Gebiet zwei bis fünf Modelle. Jedes ergibt eine eigene Route. Gerechnet wird in der Reihenfolge der Tabelle: erst das lokale Spezialmodell, dann vom feinsten zum gröbsten Raster. Ein Tipp auf eine Route zeigt ihren Wind.
 
   | Modell | Raster | Gebiet |
   |---|---|---|
-  | ECMWF | 9 km | überall |
-  | ARPEGE | 11 km | überall |
-  | ICON-EU | 6,5 km | überall außer Kanaren und Madeira |
-  | AROME | 2,5 km | Portugal bis Kanal, südliche Nordsee, westliches Mittelmeer, westliche Ostsee |
+  | POSEIDON | 5,5 km | Griechenland, Ägäis, Marmarameer, gut vier Tage, ohne Böen |
+  | AEMET | 2,5 km | Kanaren, zwei Tage |
+  | MET Nordic | 1 km | Norwegen, nördliche Ostsee |
   | ICON-2I | 2 km | rund um Italien, Adria |
   | HARMONIE (DMI) | 2 km | Biskaya, Kanal, Britische Inseln, Nordsee, Ostsee |
-  | MET Nordic | 1 km | Norwegen, nördliche Ostsee |
-  | AEMET | 2,5 km | Kanaren, zwei Tage |
-  | POSEIDON | 5,5 km | Griechenland, Ägäis, Marmarameer, gut vier Tage, ohne Böen |
+  | AROME | 2,5 km | Portugal bis Kanal, südliche Nordsee, westliches Mittelmeer, westliche Ostsee |
+  | ICON-EU | 6,5 km | überall außer Kanaren und Madeira |
+  | ECMWF | 9 km | überall |
+  | ARPEGE | 11 km | überall |
 
 - **Weg:** Suche nach der schnellsten Route auf einem Gitter, das an Start und Ziel feiner wird. Die Küste wird möglichst mit 0,3 sm Abstand umfahren. Knicke werden danach zu Kurven gerundet, wo das keine Zeit kostet. Wenden und Halsen bleiben Knicke.
 - **Fahrt:** Polar mal eingestellte Leistung (Standard 90 %), in der astronomischen Nacht zusätzlich mal Nachtleistung.

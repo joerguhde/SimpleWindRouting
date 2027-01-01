@@ -83,6 +83,10 @@ module.exports = async (full, renew) => {
   if (greek) for (const [lat, lon, h] of [[36, 23, 0], [37.31, 25.17, 7], [39, 27, 100]]) { const w = R.windAt(greek, lat, lon, greek.t0 + h * 3600); if (!w || Math.abs(w.kn - 12) > .02 || Math.abs(w.dir - 300) > .1) bad.push('POSEIDON: Wind ' + JSON.stringify(w) + ' statt 12 kn aus 300 Grad'); }
   else if (!bad.length) bad.push('POSEIDON: keine Daten');
   if (!R.modelsFor([23, 36, 27, 39]).some(m => m.turned) || R.modelsFor([10, 54, 13, 56]).some(m => m.turned)) bad.push('POSEIDON: falsches Gebiet');
+  /* Reihenfolge: lokales Spezialmodell, dann vom feinsten zum gröbsten Raster, höchstens fünf */
+  for (const [name, box, want] of [['Ägäis', [23, 36, 27, 39], 'POSEIDON,ICON-EU,ECMWF,ARPEGE'], ['Kanaren', [-16, 27.5, -14, 29], 'AEMET,ECMWF,ARPEGE'], ['Adria', [15, 42, 17, 44], 'ICON-2I,ICON-EU,ECMWF,ARPEGE'], ['Kiel', [10, 54, 12, 55], 'HARMONIE,AROME,ICON-EU,ECMWF,ARPEGE'], ['Oslofjord', [10, 58, 11, 59], 'MET Nordic,HARMONIE,ICON-EU,ECMWF,ARPEGE']]) {
+    const got = R.modelsFor(box).map(m => m.name).join(); if (got !== want) bad.push('Modelle ' + name + ': ' + got + ' statt ' + want);
+  }
   if (renew) { fs.writeFileSync(FILE, '{\n' + Object.entries(now).map(([k, x]) => '  ' + JSON.stringify(k) + ': ' + JSON.stringify(x)).join(',\n') + '\n}\n'); return bad; }
   const old = JSON.parse(fs.readFileSync(FILE));
   for (const k in now) if (JSON.stringify(old[k]) !== JSON.stringify(now[k])) bad.push(k + ': bisher ' + JSON.stringify(old[k]) + ', jetzt ' + JSON.stringify(now[k]));
