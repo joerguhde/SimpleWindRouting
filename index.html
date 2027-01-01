@@ -339,7 +339,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <!-- v ist die Version der App: bei jeder Veröffentlichung erhöhen, danach STAND weiter unten erneuern (siehe README, Versionen) -->
-<script src="routing.js?v=23"></script>
+<script src="routing.js?v=24"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -569,17 +569,19 @@ const showAll = () => {
   b.isValid() ? map.fitBounds(b, {...room(), maxZoom: 14}) : map.fitBounds(AREA);
 };
 /* Standort einmal abfragen, hinspringen und einen Punkt setzen */
-let here = null, tipTimer = 0;
+let here = null, tipTimer = 0, locator = navigator.geolocation, denied = false;
 const tip = t => { clearTimeout(tipTimer); $('tip').textContent = t; $('tip').hidden = !t; if (t) tipTimer = setTimeout(tip, 8000, ''); };
 const showHere = () => {
   const done = t => { $('here').disabled = false; tip(t); };
-  if (!navigator.geolocation) return tip('Dieser Browser liefert keinen Standort.');
+  if (!locator) return tip('Dieser Browser liefert keinen Standort.');
+  // Safari merkt sich ein Nein, bis die Seite neu lädt. Ein neuer unsichtbarer Rahmen fragt frisch nach
+  if (denied) { $('locator')?.remove(); const f = document.createElement('iframe'); f.id = 'locator'; f.hidden = true; f.allow = 'geolocation'; document.body.append(f); locator = f.contentWindow.navigator.geolocation; denied = false; }
   $('here').disabled = true; tip('');
-  navigator.geolocation.getCurrentPosition(({coords: c}) => {
+  locator.getCurrentPosition(({coords: c}) => {
     const at = [c.latitude, c.longitude]; done('');
     here ||= L.marker(at, {interactive: false, keyboard: false, pane: 'signs', zIndexOffset: 2e5, icon: L.divIcon({className: 'here', iconSize: [0, 0]})});
     here.setLatLng(at).addTo(map); map.fitBounds([at, at], {...room(), maxZoom: Math.max(map.getZoom(), 12)});
-  }, e => done(e.code === 1 ? 'Der Standort ist nicht freigegeben. Erlaube ihn in den Einstellungen für diesen Browser.' : 'Kein Standort gefunden. Bitte noch einmal versuchen.'), {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+  }, e => { denied = e.code === 1; done(denied ? 'Der Standort ist nicht freigegeben. Erlaube ihn in den Einstellungen und tippe noch einmal. Klappt das nicht, lade die App neu.' : 'Kein Standort gefunden. Bitte noch einmal versuchen.'); }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
 };
 if (map) {
   const tools = L.control({position: 'topright'});

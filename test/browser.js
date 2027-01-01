@@ -101,7 +101,8 @@ module.exports = async (level, shots) => {
       const gap = await page.evaluate(() => document.querySelector('#timebar').getBoundingClientRect().top - document.querySelector('.tools').getBoundingClientRect().bottom); check(gap >= 0, 'Kartenknöpfe stoßen an das Windfeld: ' + gap); await shot('knoepfe-' + w);
     }
     await page.click('#here'); await page.waitForFunction(() => !document.querySelector('#tip').hidden); check(/nicht freigegeben/.test(await text('#tip')) && !await $('.here').count(), 'Standort ohne Freigabe: ' + await text('#tip')); await shot('standort-ohne');
-    await page.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => ok({coords: {latitude: 43.3, longitude: 16.3}}); });   // ohne https gibt der Browser keinen echten
+    // wie in Safari: Die Seite selbst bekommt nach dem Nein keinen Standort mehr, nur ein neuer Rahmen
+    await page.addInitScript(() => { if (window !== top) navigator.geolocation.getCurrentPosition = ok => ok({coords: {latitude: 43.3, longitude: 16.3}}); });
     await page.click('#here'); await page.waitForSelector('.here', {state: 'attached'}); await page.waitForTimeout(600); await shot('standort-handy');
     check(await page.evaluate(() => { const p = document.querySelector('.here').getBoundingClientRect(), m = document.querySelector('#map').getBoundingClientRect(); return p.left > m.left + 40 && p.left < m.right - 40 && p.top > m.top + 20 && p.top < document.querySelector('#timebar').getBoundingClientRect().top; }) && !await seen('#tip'), 'Standort liegt nicht im Bild');
     await page.setViewportSize({width: 1180, height: 820}); await page.waitForTimeout(300); await page.click('#here'); await page.waitForTimeout(600); await shot('standort'); await page.click('#all');
