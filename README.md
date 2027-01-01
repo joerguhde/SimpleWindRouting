@@ -120,7 +120,7 @@ Tests liegen in `test/` und brauchen Node und Python. Einmal dort `npm install` 
 
 Regeln und Aufbau für die Arbeit mit Claude stehen in `CLAUDE.md`, geplante Verbesserungen in den [Issues](https://github.com/joerguhde/SimpleWindRouting/issues).
 
-**Versionen:** Die Nummer hinter `routing.js?v=` in `index.html` ist die Version der App und steigt bei jeder Veröffentlichung. Danach kommt die Kennung dieses Commits als `STAND` in `index.html`, in einem zweiten Commit. Die Feedback-Mail aus der App nennt die Version und verlinkt den Stand.
+**Versionen:** Die Nummer hinter `routing.js?v=` in `index.html` ist die Version der App und steigt bei jeder Veröffentlichung. Danach kommt die Kennung dieses Commits als `STAND` in `index.html`, in einem zweiten Commit. Die Feedback-Mail aus der App nennt die Version und verlinkt den Stand. In der App steht die Version in der Hilfe unter „Über die App“.
 
 ## Feedback
 

@@ -89,6 +89,8 @@ button:disabled{opacity:.3;cursor:default}
 .row #polarInfo{flex:0 0 44px;border-radius:50%;padding:0;font:italic 700 19px/1 Georgia,serif}
 #polar{margin:8px 0 0;font-size:14px;color:#3f515d;overflow-wrap:anywhere}#polar.bad{color:#c21807}#polar:empty{display:none}
 dialog{width:min(520px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:12px;padding:22px;color:var(--ink);background:var(--paper)}
+/* Kopfzeile der Hilfe bleibt beim Scrollen stehen */
+#guide{padding-top:0}.bar{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;margin:0 -22px 16px;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--paper)}.bar h2{margin:0}.bar button{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-radius:50%}.bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog::backdrop{background:#12222e99}dialog h2{margin-top:0}dialog ul{padding-left:20px}dialog li{display:list-item;border:0;margin-bottom:12px}dialog a{color:#1b4fa0;font-weight:600}
 #dep{width:100%;min-height:44px;font:inherit;padding:8px 12px;border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);-webkit-appearance:none;appearance:none}
 .main{width:100%;margin-top:8px;background:var(--ink);color:#fff;font-weight:600}
@@ -247,7 +249,8 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
   <button id="infoClose" type="button">Schließen</button>
 </dialog>
 <dialog id="guide" aria-labelledby="guideT">
-  <h2 id="guideT" tabindex="-1" autofocus>So geht es</h2>
+  <div class="bar"><h2 id="guideT" tabindex="-1" autofocus>Hilfe</h2><button type="button" id="guideClose" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/></svg></button></div>
+  <h2>So geht es</h2>
   <ol>
     <li><b>Boot:</b> Polar laden, die Tabelle mit der Fahrt deines Boots je Wind und Winkel. Dann die Wasserlinienlänge eintragen. Alle anderen Werte sind vorbelegt.</li>
     <li><b>Track:</b> GPX mit Start und Ziel importieren. Weniger Wegpunkte sind besser, denn die App fährt jeden an.</li>
@@ -304,7 +307,8 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <a class="file" href="https://www.paypal.me/JoergUhde73" target="_blank" rel="noopener">Kaffee spendieren mit PayPal</a>
     <img src="paypal.png" alt="QR-Code für PayPal" loading="lazy"><small>Oder mit dem Handy scannen</small>
   </section>
-  <button type="button" id="guideClose">Schließen</button>
+  <h2>Über die App</h2>
+  <p id="about"><b>SimpleWindRouting</b><br>Version <span id="version"></span><br><a href="https://github.com/joerguhde/SimpleWindRouting" target="_blank" rel="noopener">Code und Beschreibung auf GitHub</a></p>
 </dialog>
 <dialog id="help" aria-labelledby="helpT">
   <h2 id="helpT"></h2>
@@ -335,7 +339,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <!-- v ist die Version der App: bei jeder Veröffentlichung erhöhen, danach STAND weiter unten erneuern (siehe README, Versionen) -->
-<script src="routing.js?v=22"></script>
+<script src="routing.js?v=23"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -1147,7 +1151,7 @@ const slim = on => { document.body.classList.toggle('slim', on); $(on ? 'menu' :
 $('hide').onclick = () => slim(true); $('menu').onclick = () => slim(false);
 // Version der geladenen App und ihr Commit bei GitHub, beides steht in der Feedback-Mail
 const STAND = '02c3856';
-const VERSION = document.querySelector('script[src^="routing.js"]').src.split('v=')[1];
+const VERSION = document.querySelector('script[src^="routing.js"]').src.split('v=')[1]; $('version').textContent = VERSION;
 // Warnung beim ersten Start, bis sie bestätigt ist; Adresse kodiert wie auf der Kontaktseite
 const WARNED = 'windrouting.warned';
 let warnedBefore = false; try { warnedBefore = !!localStorage.getItem(WARNED); } catch {}
