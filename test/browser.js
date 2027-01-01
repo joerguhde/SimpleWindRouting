@@ -88,6 +88,20 @@ module.exports = async (level, shots) => {
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Am Handy breiter als der Bildschirm');
     await page.setViewportSize({width: 1180, height: 820});
 
+    /* Kartenknöpfe: alles zeigen, Standort ohne und mit Freigabe */
+    const view = () => page.evaluate(() => { const m = document.querySelector('#map').getBoundingClientRect(), t = document.querySelector('#timebar').getBoundingClientRect(); return [...document.querySelectorAll('path.wr, .leaflet-overlay-pane path[stroke="#111"]')].every(p => { const b = p.getBoundingClientRect(); return b.width && b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= t.top; }); });
+    for (const [w, h] of [[1180, 820], [390, 800]]) {
+      await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(300);
+      for (let i = 0; i < 2; i++) { await page.click('.leaflet-control-zoom-in'); await page.waitForTimeout(400); }
+      check(!await view(), 'Alles zeigen: Probe ist schon ganz im Bild'); await page.click('#all'); await page.waitForTimeout(500); check(await view(), 'Alles zeigen: Route nicht ganz im Bild bei Breite ' + w);
+      const gap = await page.evaluate(() => document.querySelector('#timebar').getBoundingClientRect().top - document.querySelector('.tools').getBoundingClientRect().bottom); check(gap >= 0, 'Kartenknöpfe stoßen an das Windfeld: ' + gap); await shot('knoepfe-' + w);
+    }
+    await page.click('#here'); await page.waitForFunction(() => !document.querySelector('#tip').hidden); check(/nicht freigegeben/.test(await text('#tip')) && !await $('.here').count(), 'Standort ohne Freigabe: ' + await text('#tip')); await shot('standort-ohne');
+    await page.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => ok({coords: {latitude: 43.3, longitude: 16.3}}); });   // ohne https gibt der Browser keinen echten
+    await page.click('#here'); await page.waitForSelector('.here', {state: 'attached'}); await page.waitForTimeout(600); await shot('standort-handy');
+    check(await page.evaluate(() => { const p = document.querySelector('.here').getBoundingClientRect(), m = document.querySelector('#map').getBoundingClientRect(); return p.left > m.left + 40 && p.left < m.right - 40 && p.top > m.top + 20 && p.top < document.querySelector('#timebar').getBoundingClientRect().top; }) && !await seen('#tip'), 'Standort liegt nicht im Bild');
+    await page.setViewportSize({width: 1180, height: 820}); await page.waitForTimeout(300); await page.click('#here'); await page.waitForTimeout(600); await shot('standort'); await page.click('#all');
+
     if (level > 1) {
       /* Reffs ändern nur die Anzeige */
       const big = () => $('#results li > span').first().innerText(), before = await big();
@@ -112,7 +126,7 @@ module.exports = async (level, shots) => {
       check(await points() === xml.match(/<rtept /g).length && /ICON-2I/.test(await text('#trackShort').catch(() => '') || await $('#name').innerText()), 'Export lässt sich nicht wieder importieren');
       await gpx([[43.49, 16.43], [43.3, 16.25], [43.08, 16.21]]); await page.waitForTimeout(300);
       /* Sperrzone antippen, Hilfe mit Stand */
-      await page.click('#fit'); await page.waitForTimeout(600);
+      await page.click('#all'); await page.waitForTimeout(600);
       const at = await page.evaluate(() => { const c = document.querySelector('.leaflet-zones-pane canvas'), b = c.getBoundingClientRect(), g = c.getContext('2d'), k = c.width / b.width, m = document.querySelector('#map').getBoundingClientRect(); for (let y = m.top + 60; y < m.bottom - 60; y += 6) for (let x = m.left + 60; x < m.right - 60; x += 6) { const d = [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14]].every(([u, v]) => g.getImageData((x + u - b.left) * k, (y + v - b.top) * k, 1, 1).data[3] > 20); if (d && document.elementFromPoint(x, y) === c) return [x, y]; } });
       check(at, 'Keine Sperrzone zum Antippen');
       if (at) { await page.mouse.click(...at); await page.waitForTimeout(400); const p = await text('.leaflet-popup-content'); check(/<b>Testzone<\/b>/.test(p) && /1\. April bis 10\. Juli/.test(p), 'Sperrzone antippen zeigt: ' + p); await page.keyboard.press('Escape'); }

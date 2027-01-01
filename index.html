@@ -70,6 +70,11 @@ button:disabled{opacity:.3;cursor:default}
 #timebar>label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-variant-numeric:tabular-nums}
 #time{width:100%;height:40px;margin:0;accent-color:var(--ink)}
 .barbs{pointer-events:none}
+#map{--tap:44px}#map .leaflet-bar a,.tools button{display:grid;place-items:center;width:var(--tap);height:var(--tap);min-height:0;padding:0;color:var(--ink)}#map .leaflet-bar a{font-size:24px;line-height:1}
+.tools button{border:0;border-radius:0;background:var(--paper)}.tools button+button{border-top:1px solid #ccc}.tools button:first-child{border-radius:4px 4px 0 0}.tools button:last-child{border-radius:0 0 4px 4px}.tools button:disabled{opacity:1}.tools button:disabled svg{opacity:.3}
+.tools svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.here:before{content:"";position:absolute;inset:-26px;border:1.5px solid #1677ff;border-radius:50%;background:#1677ff40}.here:after{content:"";position:absolute;inset:-11px;box-sizing:border-box;border:3.5px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 1px 6px #12222e99}
+#tip{position:absolute;z-index:1000;left:100px;right:70px;top:12px;width:fit-content;max-width:360px;margin:0 auto;padding:10px 14px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px}
 .nodata{padding:4px 8px;border-radius:6px;background:#fffd;color:#12222e;font-size:14px}.leaflet-bottom .nodata{margin-bottom:28px}
 .sign{overflow:visible;display:block}.sign path,.sign circle{stroke:#fff;stroke-width:2;stroke-linejoin:round}.sign .pit{fill:#fff;stroke-width:1}
 .key{display:flex;flex-wrap:wrap;gap:2px 18px;border-top:1px solid var(--line);padding:5px 0 4px;font-size:15px}
@@ -130,7 +135,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 .motor input.todo{border-color:var(--todo);box-shadow:0 0 0 2px var(--todo)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.top h1{margin:0}
 [hidden]{display:none!important}
-@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#coffee img,#coffee small{display:none}#stage{grid-row:1}aside{padding-top:26px;padding-left:12px;border:0}
+@media(max-width:760px){#map{--tap:40px}body{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}#coffee img,#coffee small{display:none}#stage{grid-row:1}aside{padding-top:26px;padding-left:12px;border:0}
 .slim{grid-template-rows:minmax(0,1fr)}#hide{left:calc(50% - 32px);top:100%;width:64px;height:22px;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px}#hide svg{transform:rotate(-90deg)}#hide:before{inset:0 0 -8px}}
 </style>
 </head>
@@ -177,7 +182,6 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
         <p id="ends"></p>
         <div class="row">
           <button id="swap" type="button">Umkehren</button>
-          <button id="fit" type="button">Ganz zeigen</button>
           <button id="clear" type="button">Track entfernen</button>
         </div>
         <div class="list"><h3>Wegpunkte</h3><button id="undo" type="button">Rückgängig</button></div>
@@ -259,6 +263,11 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>Wellen und Strömung:</b> Sie kommen für alle Routen von Météo-France, im Raster von rund 8 km. Gezeitenstrom ist enthalten, in Engstellen aber oft zu schwach.</li>
     <li><b>Enge Durchfahrten:</b> Kreuzschläge zeichnet die App dort nicht, sie rechnet sie pauschal ein.</li>
   </ul>
+  <h2>Knöpfe auf der Karte</h2>
+  <ul>
+    <li><b>Lupe im Rahmen, „Alles zeigen“:</b> Holt den Track und alle eingeblendeten Routen ins Bild.</li>
+    <li><b>Pfeil, „Mein Standort“:</b> Springt einmal zu deiner Position und zeigt dort einen blauen Punkt. Er wandert nicht mit, ein neuer Tipp aktualisiert ihn. Der blasse Kreis zeigt nicht die Genauigkeit. Die App speichert und verschickt ihn nicht.</li>
+  </ul>
   <h2>Windpfeile lesen</h2>
   <p>Das Ende mit den Strichen zeigt, woher der Wind kommt. In den Beispielen weht er aus Westen. Die Stärke ist auf 5 kn gerundet.</p>
   <div class="wind"><span><canvas data-kn="0"></canvas>unter 2,5 kn</span><span><canvas data-kn="5"></canvas>5 kn</span><span><canvas data-kn="10"></canvas>10 kn</span><span><canvas data-kn="15"></canvas>15 kn</span><span><canvas data-kn="25"></canvas>25 kn</span><span><canvas data-kn="50"></canvas>50 kn</span></div>
@@ -304,6 +313,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 </dialog>
 <div id="stage">
   <main id="map" aria-label="Karte"></main>
+  <p id="tip" role="status" hidden></p>
   <button id="hide" type="button" aria-label="Leiste einklappen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 4 12 11 19M20 5 13 12 20 19"/></svg></button>
   <button id="menu" type="button" aria-label="Leiste ausklappen"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 7H22M4 13H22M4 19H22"/></svg></button>
   <div id="timebar" hidden>
@@ -325,7 +335,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <!-- v ist die Version der App: bei jeder Veröffentlichung erhöhen, danach STAND weiter unten erneuern (siehe README, Versionen) -->
-<script src="routing.js?v=21"></script>
+<script src="routing.js?v=22"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -546,7 +556,37 @@ const showBlank = on => {
 };
 
 const current = () => state && state.routes[state.index];
-const fit = () => map && layer.getLayers().length && map.fitBounds(layer.getBounds(), {padding: [50, 50], maxZoom: 14});
+/* Ränder, damit nichts unter Zeitregler und Kartenknöpfen liegt */
+const room = () => ({paddingTopLeft: [50, 50], paddingBottomRight: [60, $('timebar').hidden ? 50 : Math.min($('timebar').offsetHeight + 46, map.getSize().y - 130)]});
+/* Track und alle sichtbaren Routen ins Bild holen, ohne Track das ganze Gebiet */
+const showAll = () => {
+  if (!map) return;
+  const b = L.latLngBounds([]); for (const g of [layer, windLayer]) if (g.getLayers().length) b.extend(g.getBounds());
+  b.isValid() ? map.fitBounds(b, {...room(), maxZoom: 14}) : map.fitBounds(AREA);
+};
+/* Standort einmal abfragen, hinspringen und einen Punkt setzen */
+let here = null, tipTimer = 0;
+const tip = t => { clearTimeout(tipTimer); $('tip').textContent = t; $('tip').hidden = !t; if (t) tipTimer = setTimeout(tip, 8000, ''); };
+const showHere = () => {
+  const done = t => { $('here').disabled = false; tip(t); };
+  if (!navigator.geolocation) return tip('Dieser Browser liefert keinen Standort.');
+  $('here').disabled = true; tip('');
+  navigator.geolocation.getCurrentPosition(({coords: c}) => {
+    const at = [c.latitude, c.longitude]; done('');
+    here ||= L.marker(at, {interactive: false, keyboard: false, pane: 'signs', zIndexOffset: 2e5, icon: L.divIcon({className: 'here', iconSize: [0, 0]})});
+    here.setLatLng(at).addTo(map); map.fitBounds([at, at], {...room(), maxZoom: Math.max(map.getZoom(), 12)});
+  }, e => done(e.code === 1 ? 'Der Standort ist nicht freigegeben. Erlaube ihn in den Einstellungen für diesen Browser.' : 'Kein Standort gefunden. Bitte noch einmal versuchen.'), {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+};
+if (map) {
+  const tools = L.control({position: 'topright'});
+  tools.onAdd = () => {
+    const box = L.DomUtil.create('div', 'leaflet-bar tools'); L.DomEvent.disableClickPropagation(box);
+    box.innerHTML = '<button id="all" type="button" aria-label="Alles zeigen" title="Alles zeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="3.2 3" d="M3 3H21V21H3Z"/><circle cx="11" cy="11" r="4.6"/><path d="M14.4 14.4 18.4 18.4"/></svg></button>' +
+      '<button id="here" type="button" aria-label="Mein Standort" title="Mein Standort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3.5 10.6 11.2 12.8 13.4 20.5Z"/></svg></button>';
+    return box;
+  };
+  tools.addTo(map); $('all').onclick = showAll; $('here').onclick = showHere;
+}
 let lines = [], dots = [];                                 // gezeichnete Linien und je Wegpunkt seine Marken, zum Verschieben
 const tag = (p, text) => {
   const el = document.createElement('span'); el.textContent = text;
@@ -613,7 +653,7 @@ const draw = refit => {
       dots[i + 1].push(L.marker([q.lat, q.lon], {interactive: false, keyboard: false, icon: L.divIcon({className: 'num', html: text, iconSize: [w, 22]})}).addTo(layer));
     });
     dots[0] = [tag(p[0], '1 Start')]; dots[end] = [tag(p[end], p.length + ' Ziel')]; thin();
-    if (refit) fit();
+    if (refit) showAll();
   }
 };
 /* ---------- Wegpunkte verschieben ----------
@@ -1028,7 +1068,7 @@ const sailAll = async (plan, dep, me) => {
     notes.push('Achtung, Gezeiten: Die App kennt kein Watt und keine Wassertiefen. Die Route kann über Flächen führen, die bei Ebbe trockenfallen.');
   if (plan.margin < .3) notes.push('Enge Stelle: Dort hält die Route nur ' + (plan.margin ? num(plan.margin) + ' sm Abstand zum Land.' : 'knapp Abstand zum Land.'));
   rsay(notes.join(' ')); $('go').disabled = false; $('go').textContent = 'Neu rechnen';
-  if (map && windLayer.getLayers().length) map.fitBounds(windLayer.getBounds().extend(layer.getBounds()), {paddingTopLeft: [50, 50], paddingBottomRight: [50, 210]});
+  if (windLayer?.getLayers().length) showAll();
 };
 const save = () => { try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch {} };
 const load = text => {
@@ -1140,7 +1180,6 @@ FIELDS.forEach(id => { $(id).onchange = () => { REEFS.includes(id) && last ? aga
 document.querySelectorAll('[name=view]').forEach(e => { e.onchange = () => { view = e.value; showTime(); }; });
 $('time').oninput = () => { viewTime = +$('time').value; requestAnimationFrame(showTime); };
 $('go').onclick = startRouting;
-$('fit').onclick = fit;
 $('reset').onclick = () => {
   if (!confirm('Alles zurücksetzen? Route, Polar, Einstellungen und der geladene Wind werden von diesem Gerät gelöscht.')) return;
   try { [KEY, POLAR, MOTOR, ZONES, WARNED].forEach(k => localStorage.removeItem(k)); } catch {}

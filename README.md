@@ -21,7 +21,7 @@ Windrouting berechnet grobe Routenvorschläge und Fahrzeiten für Segelboote. Di
 3. **Windrouting:** Abfahrt wählen, Routing starten, Wind laden.
 4. **Export:** Das Rechteck mit dem Pfeil gibt die Route eines Modells als GPX weiter, zum Beispiel an Orca oder Navionics.
 
-Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Home-Bildschirm: in Safari „Teilen“, dann „Zum Home-Bildschirm“.
+Auf der Karte holt „Alles zeigen“ den Track und alle eingeblendeten Routen ins Bild, „Mein Standort“ springt einmal zu deiner Position. Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist orange. Mehr steht in der App unter „Hilfe“. Für den Home-Bildschirm: in Safari „Teilen“, dann „Zum Home-Bildschirm“.
 
 **Gebiet:** Europas Küsten von den Kanaren und Madeira bis Zypern und zur Türkei, dazu Schwarzes Meer, Atlantik, Britische Inseln, Nordsee, Ostsee und Norwegen bis Tromsø. Azoren, Island und das östliche Schwarze Meer fehlen. Solange kein Track geladen ist, schraffiert die Karte alles, wofür Daten fehlen.
 
