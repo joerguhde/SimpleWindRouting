@@ -124,7 +124,7 @@ module.exports = async (level, shots) => {
       const spot = (k, dx) => page.evaluate(([c, dx]) => {
         const all = [...document.querySelectorAll('path.wr')].flatMap(p => { const t = p.getScreenCTM(), n = p.getTotalLength(), out = []; for (let d = 0; d <= n; d += 3) { const q = p.getPointAtLength(d).matrixTransform(t); out.push([p.getAttribute('stroke') === c, q.x, q.y]); } return out; }), rest = all.filter(q => !q[0]);
         const far = all.filter(q => q[0]).map(q => [Math.min(999, ...rest.map(o => Math.hypot(o[1] - q[1], o[2] - q[2]))), q]).sort((a, b) => b[0] - a[0])[0]; return {gap: far[0], at: [far[1][1] + dx, far[1][2]]};
-      }, [['#1553c4', '#0b7a3b', '#d45500'][k], dx]);
+      }, [['#0f0fee', '#0a6b0a', '#ff9a00'][k], dx]);
       for (const k of [2, 0, 1]) {
         const name = ['ICON-EU', 'ECMWF', 'ARPEGE'][k], {gap, at} = await spot(k, 0); await page.click('.mode label:has([value=wave])'); await page.mouse.click(...at); await page.waitForTimeout(300);
         check(gap > 2 && (await chosen()).join() === name && await text('#tModel') === 'Wind ' + name, 'Route ' + name + ' antippen zeigt ' + await text('#tModel') + ', Abstand ' + gap.toFixed(1)); await shot('tipp-' + name);

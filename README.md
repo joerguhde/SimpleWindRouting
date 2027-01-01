@@ -29,7 +29,7 @@ Boot, Track und die ganze Leiste lassen sich einklappen. Was noch fehlt, ist ora
 
 ## Wie die App rechnet
 
-- **Wind:** Je nach Gebiet zwei bis fünf Modelle. Jedes ergibt eine eigene Route. Gerechnet wird in der Reihenfolge der Tabelle: erst das lokale Spezialmodell, dann vom feinsten zum gröbsten Raster. Ein Tipp auf eine Route zeigt ihren Wind.
+- **Wind:** Je nach Gebiet zwei bis fünf Modelle. Jedes ergibt eine eigene Route. Gerechnet wird in der Reihenfolge der Tabelle: erst das lokale Spezialmodell, dann vom feinsten zum gröbsten Raster. Ein Tipp auf eine Route zeigt ihren Wind. Die fünf Linienfarben sind auch bei Rot-Grün-Schwäche zu unterscheiden. Modelle mit gleicher Farbe gelten nie im selben Gebiet. Der importierte Track ist dünn und schwarz.
 
   | Modell | Raster | Gebiet |
   |---|---|---|

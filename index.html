@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{color-scheme:light;--ink:#12222e;--paper:#fff;--land:#f6e7b8;--sea:#cfe6f1;--route:#b0127b;--line:#cbd5da;--soft:#4c5d68;--todo:#ff9d2e;--card:#e9f0f4}
+:root{color-scheme:light;--ink:#12222e;--paper:#fff;--land:#f6e7b8;--sea:#cfe6f1;--route:#111;--line:#cbd5da;--soft:#4c5d68;--todo:#ff9d2e;--card:#e9f0f4}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{display:grid;grid-template-columns:340px minmax(0,1fr);height:100dvh;font:16px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
@@ -98,7 +98,7 @@ dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog:
 .mode label{display:grid;place-items:center;min-height:42px;cursor:pointer}
 .mode input{position:absolute;opacity:0}
 .mode label:has(:checked){background:var(--ink);color:#fff}
-.mode label:has(:focus-visible){outline:3px solid var(--route);outline-offset:-3px}
+.mode label:has(:focus-visible){outline:3px solid var(--todo);outline-offset:-3px}
 #rmsg{margin:10px 0 0}#rmsg.bad{color:#c21807}
 #rmsg.busy{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;background:var(--land);font-weight:600}#rmsg.busy[hidden]{display:none}
 #rmsg.busy:before{content:"";flex:none;width:22px;height:22px;box-sizing:border-box;border:3px solid #12222e33;border-top-color:var(--ink);border-radius:50%;animation:spin 1s linear infinite}
@@ -106,8 +106,8 @@ dialog h2:focus{outline:0}dialog ol{list-style:decimal;padding-left:22px}dialog:
 #results{list-style:none;margin:8px 0 0;padding:0}
 #results li{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 8px;margin-top:8px;border:0;border-radius:8px;background:var(--paper);padding:10px 6px 4px 10px;font-variant-numeric:tabular-nums}
 #results li>span{grid-column:1/3;font-size:20px;font-weight:700;line-height:1.2}
-#results .pick{grid-column:1;justify-self:start;display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;border:2px solid var(--c);border-radius:22px;background:var(--paper);color:var(--c);font-weight:700;white-space:nowrap}
-#results .pick svg{width:18px;height:18px;stroke-width:2}#results .pick[aria-pressed=true]{background:var(--c);color:#fff}
+#results .pick{grid-column:1;justify-self:start;display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;border:3px solid var(--c);border-radius:22px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap}
+#results .pick svg{width:18px;height:18px;stroke-width:2.6;color:var(--c)}#results .pick[aria-pressed=true]{background:var(--c);color:var(--on)}#results .pick[aria-pressed=true] svg{color:inherit}
 #results small b{color:var(--ink)}
 #results button{grid-column:2;grid-row:1;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
 #results svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -248,7 +248,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
     <li><b>Boot:</b> Polar laden, die Tabelle mit der Fahrt deines Boots je Wind und Winkel. Dann die Wasserlinienlänge eintragen. Alle anderen Werte sind vorbelegt.</li>
     <li><b>Track:</b> GPX mit Start und Ziel importieren. Weniger Wegpunkte sind besser, denn die App fährt jeden an.</li>
     <li><b>Windrouting:</b> Abfahrt wählen, starten und bei Bedarf Wind laden. Lange Strecken können einige Minuten rechnen.</li>
-    <li><b>Vergleichen:</b> Jedes Wettermodell ergibt eine eigene Route. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Tippe auf eine Route, dann zeigt die Karte ihren Wind.</li>
+    <li><b>Vergleichen:</b> Jedes Wettermodell ergibt eine eigene Route. Liegen sie nah beieinander, ist die Vorhersage eher verlässlich. Tippe auf eine Route, dann zeigt die Karte ihren Wind. Die dünne schwarze Linie ist dein importierter Track.</li>
     <li><b>Exportieren:</b> Die GPX-Datei passt zum Beispiel zu Orca und Navionics. Sie enthält nur den Weg, ohne Zeiten, Reffs und Manöver. Fehlt deine App im Teilen-Menü, sichere die Datei in „Dateien“ und teile sie von dort.</li>
   </ol>
   <h2>So rechnet die App</h2>
@@ -325,7 +325,7 @@ label.todo,#loadWind,#routing:not(:has(#results li,#offer:not([hidden]))) #go.to
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <!-- v ist die Version der App: bei jeder Veröffentlichung erhöhen, danach STAND weiter unten erneuern (siehe README, Versionen) -->
-<script src="routing.js?v=20"></script>
+<script src="routing.js?v=21"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -550,7 +550,7 @@ const fit = () => map && layer.getLayers().length && map.fitBounds(layer.getBoun
 let lines = [], dots = [];                                 // gezeichnete Linien und je Wegpunkt seine Marken, zum Verschieben
 const tag = (p, text) => {
   const el = document.createElement('span'); el.textContent = text;
-  return L.circleMarker([p.lat, p.lon], {radius: 9, color: '#fff', weight: 3, fillColor: '#b0127b', fillOpacity: 1})
+  return L.circleMarker([p.lat, p.lon], {radius: 9, color: '#fff', weight: 3, fillColor: '#111', fillOpacity: 1})
     .bindTooltip(el, {permanent: true, direction: 'top', offset: [0, -10], className: 'tag'}).addTo(layer);
 };
 /* Nummern, die eine andere verdecken würden, bleiben bis zum Hineinzoomen ein Punkt */
@@ -604,9 +604,9 @@ const draw = refit => {
 
   if (map) {
     const ll = p.map(q => [q.lat, q.lon]);
-    lines = [L.polyline(ll, {color: '#fff', weight: 8, opacity: .85}).addTo(layer), L.polyline(ll, {color: '#b0127b', weight: 4}).addTo(layer)];
+    lines = [L.polyline(ll, {color: '#fff', weight: 5, opacity: .85}).addTo(layer), L.polyline(ll, {color: '#111', weight: 2}).addTo(layer)];
     if (p.length <= 300) p.slice(1, -1).forEach((q, i) => {
-      dots[i + 1] = [L.circleMarker([q.lat, q.lon], {radius: 5, color: '#b0127b', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(layer)];
+      dots[i + 1] = [L.circleMarker([q.lat, q.lon], {radius: 5, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(layer)];
     });
     if (p.length <= 300) p.slice(1, -1).forEach((q, i) => {   // Nummern wie in der Liste
       const text = String(i + 2), w = text.length > 2 ? 32 : 22;
@@ -808,7 +808,7 @@ const barb = (g, x, y, kn, dir, color) => {
   g.restore();
 };
 document.querySelectorAll('.wind canvas').forEach(c => {          // Beispiele in der Hilfe
-  c.width = 156; c.height = 90; const g = c.getContext('2d'); g.scale(3, 3); barb(g, +c.dataset.kn ? 42 : 26, +c.dataset.kn ? 21 : 15, +c.dataset.kn, 270, '#1553c4');
+  c.width = 156; c.height = 90; const g = c.getContext('2d'); g.scale(3, 3); barb(g, +c.dataset.kn ? 42 : 26, +c.dataset.kn ? 21 : 15, +c.dataset.kn, 270, '#0f0fee');
 });
 /* Zeichen auf der Route: Boot (Bug in Fahrtrichtung), Wende (Spitze auf dem Wendepunkt), Halse */
 const SIGN = {
@@ -969,7 +969,7 @@ const sailAll = async (plan, dep, me) => {
     if (res) { delete res.first; memo.set(key, res); if (memo.size > 40) memo.delete(memo.keys().next().value); }
     const li = document.createElement('li'), n = document.createElement('button'), d = document.createElement('span'), x = document.createElement('small');
     let eye = '', boat = null, hit = null;
-    n.type = 'button'; n.className = 'pick'; n.style.setProperty('--c', m.color); n.setAttribute('aria-label', 'Wind von ' + m.name + ' auf der Karte zeigen');
+    n.type = 'button'; n.className = 'pick'; n.style.setProperty('--c', m.color); n.style.setProperty('--on', m.light ? 'var(--ink)' : '#fff'); n.setAttribute('aria-label', 'Wind von ' + m.name + ' auf der Karte zeigen');
     n.setAttribute('aria-pressed', false); n.disabled = none; n.onclick = () => showWind(m.id);
     n.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 16 12 4 16.5 5.5M10 6.8 13 7.8"/></svg>'; n.append(m.name);
     if (res) {
