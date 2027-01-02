@@ -2,7 +2,7 @@
 
 Schlanke, kostenlose Windrouting-Web-App fürs iPad, Ergänzung zu Orca. Live: https://joerguhde.github.io/SimpleWindRouting/
 
-**Zuerst lesen:** `README.md` beschreibt, wie die App rechnet und woher die Daten kommen. Offene Punkte stehen in den GitHub Issues, was als Nächstes dran ist, trägt das Kennzeichen „Als Nächstes“. Danach auf den Auftrag warten.
+**Zuerst lesen:** `README.md` beschreibt, wie die App rechnet und woher die Daten kommen. Geplantes steht im Sammel-Issue „Backlog“ (#22), das oberste Unter-Issue kommt als Nächstes dran. Danach auf den Auftrag warten.
 
 Diese Datei ist öffentlich. Hier steht nur, was dauerhaft gilt. Kein Versionsstand, keine Aufgabenliste, nichts Privates.
 
@@ -15,6 +15,8 @@ Diese Datei ist öffentlich. Hier steht nur, was dauerhaft gilt. Kein Versionsst
 - Beim Umsetzen jeden Schritt einzeln melden: Einbauen, Testen, Commit, Hochladen, Live-Prüfung. Vorher kurz sagen, was passiert und wie lange es etwa dauert, danach das Ergebnis. Warten, Probleme mit Ursache und Abweichungen vom Besprochenen sofort nennen.
 - README, Hilfe (`#guide`) und Info-Texte (`HELP`) immer gleich mit anpassen.
 - Erledigte Issues mit kurzem Kommentar schließen (Version nennen). Neue Issues nur nach Auftrag.
+- Backlog (#22) und „Offene Tests“ (#23) sind Sammel-Issues, ihre Unter-Issues stehen in der Reihenfolge der Abarbeitung. Keine Nummern in die Titel schreiben. Umsortieren nur nach Auftrag: `PATCH /repos/{owner}/{repo}/issues/{nr}/sub_issues/priority` mit `sub_issue_id` und `after_id` oder `before_id` (interne IDs, nicht die Issue-Nummern).
+- Neue Ideen bekommen das Kennzeichen „Inbox“. Nach der Priorisierung kommen sie an ihre Stelle im Backlog, „Inbox“ fällt weg. Neue Live-Tests gehören unter #23. Alles zu Aussehen und Bedienoberfläche trägt „GUI“.
 - Öffentlich stehen dürfen nur Kontakt und PayPal-Link, wie sie in `kontakt.html` und `README.md` stehen. Keine weiteren privaten Daten, auch nicht in Issues und Commits.
 - Zweige `daten` (AEMET-Wind) und `zonen` (Verkehrstrennung, Sperrzonen) nie löschen, die App lädt daraus. Andere Zweige löscht der Besitzer selbst.
 
