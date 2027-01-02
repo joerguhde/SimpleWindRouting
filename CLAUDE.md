@@ -32,6 +32,7 @@ Reines HTML und JavaScript ohne Build, Karte mit Leaflet.
 | `land/` | Küstenkacheln, ein Grad je Datei |
 | `aemet/`, `zonen/` | Python-Skripte der beiden GitHub Actions |
 | `test/` | Tests mit Node, Playwright und Python |
+| `projekt/` | Konzepte und Entwürfe, gehört nicht zur App. `design-dossier/` zu #20 |
 
 **Wichtige Funktionen in `routing.js`:** `MODELS` und `modelsFor` (Wettermodelle), `loadWind`, `loadFile` (AEMET), `loadTurned` (POSEIDON), `loadMarine` (Wellen, Strömung), `plan` (Strecke vorbereiten), `sail` (rechnen), `search` (A*), `polish` (glätten), `bend` (Kurven), `thread` (Engstellen), `makeSailor` (Zeitrechnung), `makeRules`, `lanesOn`, `banned` (Zonen), `reefs`.
 
